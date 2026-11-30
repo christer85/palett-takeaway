@@ -38,6 +38,9 @@ export const en: Dict = {
     minFravaer: "Leave",
     fravaer: "Absence",
     nyheter: "News",
+    internkontroll: "Internal control",
+    ikOversikt: "Overview",
+    avvik: "Deviations",
   },
   shell: {
     collapse: "Hide menu",

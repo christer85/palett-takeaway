@@ -36,6 +36,9 @@ export const nb = {
     minFravaer: "Ferie og fravær",
     fravaer: "Fravær",
     nyheter: "Nyheter",
+    internkontroll: "Internkontroll",
+    ikOversikt: "Oversikt",
+    avvik: "Avvik",
   },
   shell: {
     collapse: "Skjul menyen",

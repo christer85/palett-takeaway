@@ -894,6 +894,1448 @@ export type Database = {
           },
         ]
       }
+      ik_activities: {
+        Row: {
+          category: Database["public"]["Enums"]["ik_category"]
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          description: string | null
+          end_date: string | null
+          frequency: Database["public"]["Enums"]["ik_frequency"]
+          id: string
+          interval_count: number
+          is_active: boolean
+          location_id: string
+          remind_days_before: number
+          responsible_id: string | null
+          start_date: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category?: Database["public"]["Enums"]["ik_category"]
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          description?: string | null
+          end_date?: string | null
+          frequency: Database["public"]["Enums"]["ik_frequency"]
+          id?: string
+          interval_count?: number
+          is_active?: boolean
+          location_id: string
+          remind_days_before?: number
+          responsible_id?: string | null
+          start_date: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: Database["public"]["Enums"]["ik_category"]
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          description?: string | null
+          end_date?: string | null
+          frequency?: Database["public"]["Enums"]["ik_frequency"]
+          id?: string
+          interval_count?: number
+          is_active?: boolean
+          location_id?: string
+          remind_days_before?: number
+          responsible_id?: string | null
+          start_date?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_activities_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_activities_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_activities_responsible_id_fkey"
+            columns: ["responsible_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_activity_occurrences: {
+        Row: {
+          activity_id: string
+          comment: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          done_at: string | null
+          done_by: string | null
+          due_date: string
+          id: string
+          location_id: string
+          status: Database["public"]["Enums"]["ik_occurrence_status"]
+          updated_at: string
+        }
+        Insert: {
+          activity_id: string
+          comment?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          done_at?: string | null
+          done_by?: string | null
+          due_date: string
+          id?: string
+          location_id: string
+          status?: Database["public"]["Enums"]["ik_occurrence_status"]
+          updated_at?: string
+        }
+        Update: {
+          activity_id?: string
+          comment?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          done_at?: string | null
+          done_by?: string | null
+          due_date?: string
+          id?: string
+          location_id?: string
+          status?: Database["public"]["Enums"]["ik_occurrence_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_activity_occurrences_activity_id_fkey"
+            columns: ["activity_id"]
+            isOneToOne: false
+            referencedRelation: "ik_activities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_activity_occurrences_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_activity_occurrences_done_by_fkey"
+            columns: ["done_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_activity_occurrences_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_attachments: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          entity: Database["public"]["Enums"]["ik_entity"]
+          entity_id: string
+          file_name: string
+          id: string
+          location_id: string
+          mime_type: string
+          path: string
+          size_bytes: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          entity: Database["public"]["Enums"]["ik_entity"]
+          entity_id: string
+          file_name: string
+          id?: string
+          location_id: string
+          mime_type: string
+          path: string
+          size_bytes: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          entity?: Database["public"]["Enums"]["ik_entity"]
+          entity_id?: string
+          file_name?: string
+          id?: string
+          location_id?: string
+          mime_type?: string
+          path?: string
+          size_bytes?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_attachments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_attachments_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_audit_log: {
+        Row: {
+          action: string
+          changed_at: string
+          changed_by: string | null
+          id: number
+          location_id: string
+          new_data: Json | null
+          old_data: Json | null
+          row_id: string
+          table_name: string
+        }
+        Insert: {
+          action: string
+          changed_at?: string
+          changed_by?: string | null
+          id?: never
+          location_id: string
+          new_data?: Json | null
+          old_data?: Json | null
+          row_id: string
+          table_name: string
+        }
+        Update: {
+          action?: string
+          changed_at?: string
+          changed_by?: string | null
+          id?: never
+          location_id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+          row_id?: string
+          table_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_audit_log_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_audit_log_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_certifications: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          employee_id: string
+          expires_on: string | null
+          id: string
+          issuer: string | null
+          location_id: string
+          note: string | null
+          taken_on: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          employee_id: string
+          expires_on?: string | null
+          id?: string
+          issuer?: string | null
+          location_id: string
+          note?: string | null
+          taken_on?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          employee_id?: string
+          expires_on?: string | null
+          id?: string
+          issuer?: string | null
+          location_id?: string
+          note?: string | null
+          taken_on?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_certifications_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_certifications_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_certifications_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_cleaning_checklists: {
+        Row: {
+          area: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          frequency: Database["public"]["Enums"]["ik_frequency"]
+          id: string
+          is_active: boolean
+          items: Json
+          location_id: string
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          area?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          frequency?: Database["public"]["Enums"]["ik_frequency"]
+          id?: string
+          is_active?: boolean
+          items?: Json
+          location_id: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          area?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          frequency?: Database["public"]["Enums"]["ik_frequency"]
+          id?: string
+          is_active?: boolean
+          items?: Json
+          location_id?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_cleaning_checklists_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_cleaning_checklists_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_cleaning_logs: {
+        Row: {
+          checklist_id: string
+          comment: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          done_at: string
+          id: string
+          items_done: Json
+          location_id: string
+          updated_at: string
+        }
+        Insert: {
+          checklist_id: string
+          comment?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          done_at?: string
+          id?: string
+          items_done?: Json
+          location_id: string
+          updated_at?: string
+        }
+        Update: {
+          checklist_id?: string
+          comment?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          done_at?: string
+          id?: string
+          items_done?: Json
+          location_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_cleaning_logs_checklist_id_fkey"
+            columns: ["checklist_id"]
+            isOneToOne: false
+            referencedRelation: "ik_cleaning_checklists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_cleaning_logs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_cleaning_logs_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_cold_units: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          id: string
+          is_active: boolean
+          kind: Database["public"]["Enums"]["ik_unit_kind"]
+          location_id: string
+          max_c: number
+          min_c: number
+          name: string
+          placement: string | null
+          qr_token: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          id?: string
+          is_active?: boolean
+          kind: Database["public"]["Enums"]["ik_unit_kind"]
+          location_id: string
+          max_c: number
+          min_c: number
+          name: string
+          placement?: string | null
+          qr_token?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          id?: string
+          is_active?: boolean
+          kind?: Database["public"]["Enums"]["ik_unit_kind"]
+          location_id?: string
+          max_c?: number
+          min_c?: number
+          name?: string
+          placement?: string | null
+          qr_token?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_cold_units_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_cold_units_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_deviation_actions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          description: string
+          deviation_id: string
+          done_at: string | null
+          done_by: string | null
+          due_date: string | null
+          id: string
+          location_id: string
+          responsible_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          description: string
+          deviation_id: string
+          done_at?: string | null
+          done_by?: string | null
+          due_date?: string | null
+          id?: string
+          location_id: string
+          responsible_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          description?: string
+          deviation_id?: string
+          done_at?: string | null
+          done_by?: string | null
+          due_date?: string | null
+          id?: string
+          location_id?: string
+          responsible_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_deviation_actions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_deviation_actions_deviation_id_fkey"
+            columns: ["deviation_id"]
+            isOneToOne: false
+            referencedRelation: "ik_deviations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_deviation_actions_done_by_fkey"
+            columns: ["done_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_deviation_actions_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_deviation_actions_responsible_id_fkey"
+            columns: ["responsible_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_deviation_events: {
+        Row: {
+          body: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deviation_id: string
+          from_status: Database["public"]["Enums"]["ik_deviation_status"] | null
+          id: string
+          kind: Database["public"]["Enums"]["ik_event_kind"]
+          location_id: string
+          to_status: Database["public"]["Enums"]["ik_deviation_status"] | null
+          updated_at: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deviation_id: string
+          from_status?:
+            | Database["public"]["Enums"]["ik_deviation_status"]
+            | null
+          id?: string
+          kind?: Database["public"]["Enums"]["ik_event_kind"]
+          location_id: string
+          to_status?: Database["public"]["Enums"]["ik_deviation_status"] | null
+          updated_at?: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deviation_id?: string
+          from_status?:
+            | Database["public"]["Enums"]["ik_deviation_status"]
+            | null
+          id?: string
+          kind?: Database["public"]["Enums"]["ik_event_kind"]
+          location_id?: string
+          to_status?: Database["public"]["Enums"]["ik_deviation_status"] | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_deviation_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_deviation_events_deviation_id_fkey"
+            columns: ["deviation_id"]
+            isOneToOne: false
+            referencedRelation: "ik_deviations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_deviation_events_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_deviations: {
+        Row: {
+          category: Database["public"]["Enums"]["ik_category"]
+          cause: string | null
+          closed_at: string | null
+          closed_by: string | null
+          closing_comment: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          description: string | null
+          due_date: string | null
+          id: string
+          immediate_action: string | null
+          location_id: string
+          number: number
+          occurred_at: string
+          person_involved: string | null
+          place: string | null
+          responsible_id: string | null
+          severity: Database["public"]["Enums"]["ik_severity"]
+          source: Database["public"]["Enums"]["ik_deviation_source"]
+          status: Database["public"]["Enums"]["ik_deviation_status"]
+          title: string
+          unit_id: string | null
+          updated_at: string
+          year: number
+        }
+        Insert: {
+          category: Database["public"]["Enums"]["ik_category"]
+          cause?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          closing_comment?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          immediate_action?: string | null
+          location_id: string
+          number?: number
+          occurred_at?: string
+          person_involved?: string | null
+          place?: string | null
+          responsible_id?: string | null
+          severity?: Database["public"]["Enums"]["ik_severity"]
+          source?: Database["public"]["Enums"]["ik_deviation_source"]
+          status?: Database["public"]["Enums"]["ik_deviation_status"]
+          title: string
+          unit_id?: string | null
+          updated_at?: string
+          year?: number
+        }
+        Update: {
+          category?: Database["public"]["Enums"]["ik_category"]
+          cause?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          closing_comment?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          immediate_action?: string | null
+          location_id?: string
+          number?: number
+          occurred_at?: string
+          person_involved?: string | null
+          place?: string | null
+          responsible_id?: string | null
+          severity?: Database["public"]["Enums"]["ik_severity"]
+          source?: Database["public"]["Enums"]["ik_deviation_source"]
+          status?: Database["public"]["Enums"]["ik_deviation_status"]
+          title?: string
+          unit_id?: string | null
+          updated_at?: string
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_deviations_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_deviations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_deviations_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_deviations_responsible_id_fkey"
+            columns: ["responsible_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_deviations_unit_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "ik_cold_units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_goods_receipts: {
+        Row: {
+          accepted: boolean
+          comment: string | null
+          created_at: string
+          created_by: string | null
+          dates_ok: boolean
+          deleted_at: string | null
+          deviation_id: string | null
+          id: string
+          items: string | null
+          labelling_ok: boolean
+          location_id: string
+          packaging_ok: boolean
+          received_at: string
+          supplier: string
+          temperature_c: number | null
+          updated_at: string
+        }
+        Insert: {
+          accepted?: boolean
+          comment?: string | null
+          created_at?: string
+          created_by?: string | null
+          dates_ok?: boolean
+          deleted_at?: string | null
+          deviation_id?: string | null
+          id?: string
+          items?: string | null
+          labelling_ok?: boolean
+          location_id: string
+          packaging_ok?: boolean
+          received_at?: string
+          supplier: string
+          temperature_c?: number | null
+          updated_at?: string
+        }
+        Update: {
+          accepted?: boolean
+          comment?: string | null
+          created_at?: string
+          created_by?: string | null
+          dates_ok?: boolean
+          deleted_at?: string | null
+          deviation_id?: string | null
+          id?: string
+          items?: string | null
+          labelling_ok?: boolean
+          location_id?: string
+          packaging_ok?: boolean
+          received_at?: string
+          supplier?: string
+          temperature_c?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_goods_receipts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_goods_receipts_deviation_id_fkey"
+            columns: ["deviation_id"]
+            isOneToOne: false
+            referencedRelation: "ik_deviations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_goods_receipts_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_handbook_acks: {
+        Row: {
+          acknowledged_at: string
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          id: string
+          location_id: string
+          updated_at: string
+          user_id: string
+          version_id: string
+        }
+        Insert: {
+          acknowledged_at?: string
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          id?: string
+          location_id: string
+          updated_at?: string
+          user_id?: string
+          version_id: string
+        }
+        Update: {
+          acknowledged_at?: string
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          id?: string
+          location_id?: string
+          updated_at?: string
+          user_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_handbook_acks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_handbook_acks_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_handbook_acks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_handbook_acks_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "ik_handbook_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_handbook_versions: {
+        Row: {
+          change_note: string | null
+          content: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          handbook_id: string
+          id: string
+          location_id: string
+          published_at: string | null
+          published_by: string | null
+          requires_ack: boolean
+          updated_at: string
+          version_no: number
+        }
+        Insert: {
+          change_note?: string | null
+          content?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          handbook_id: string
+          id?: string
+          location_id: string
+          published_at?: string | null
+          published_by?: string | null
+          requires_ack?: boolean
+          updated_at?: string
+          version_no: number
+        }
+        Update: {
+          change_note?: string | null
+          content?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          handbook_id?: string
+          id?: string
+          location_id?: string
+          published_at?: string | null
+          published_by?: string | null
+          requires_ack?: boolean
+          updated_at?: string
+          version_no?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_handbook_versions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_handbook_versions_handbook_id_fkey"
+            columns: ["handbook_id"]
+            isOneToOne: false
+            referencedRelation: "ik_handbooks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_handbook_versions_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_handbook_versions_published_by_fkey"
+            columns: ["published_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_handbooks: {
+        Row: {
+          category: string
+          created_at: string
+          created_by: string | null
+          current_version_id: string | null
+          deleted_at: string | null
+          id: string
+          location_id: string
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          current_version_id?: string | null
+          deleted_at?: string | null
+          id?: string
+          location_id: string
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          current_version_id?: string | null
+          deleted_at?: string | null
+          id?: string
+          location_id?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_handbooks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_handbooks_current_version_fkey"
+            columns: ["current_version_id"]
+            isOneToOne: false
+            referencedRelation: "ik_handbook_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_handbooks_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_risk_actions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          description: string
+          done_at: string | null
+          due_date: string | null
+          id: string
+          item_id: string
+          location_id: string
+          responsible_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          description: string
+          done_at?: string | null
+          due_date?: string | null
+          id?: string
+          item_id: string
+          location_id: string
+          responsible_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          description?: string
+          done_at?: string | null
+          due_date?: string | null
+          id?: string
+          item_id?: string
+          location_id?: string
+          responsible_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_risk_actions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_risk_actions_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "ik_risk_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_risk_actions_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_risk_actions_responsible_id_fkey"
+            columns: ["responsible_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_risk_assessments: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          area: string | null
+          category: Database["public"]["Enums"]["ik_category"]
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          description: string | null
+          id: string
+          location_id: string
+          next_review_on: string | null
+          reviewed_on: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          area?: string | null
+          category?: Database["public"]["Enums"]["ik_category"]
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          description?: string | null
+          id?: string
+          location_id: string
+          next_review_on?: string | null
+          reviewed_on?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          area?: string | null
+          category?: Database["public"]["Enums"]["ik_category"]
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          description?: string | null
+          id?: string
+          location_id?: string
+          next_review_on?: string | null
+          reviewed_on?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_risk_assessments_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_risk_assessments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_risk_assessments_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_risk_items: {
+        Row: {
+          assessment_id: string
+          consequence: number
+          consequence_text: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          existing_measures: string | null
+          hazard: string
+          id: string
+          level: Database["public"]["Enums"]["ik_risk_level"] | null
+          location_id: string
+          probability: number
+          score: number | null
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          assessment_id: string
+          consequence: number
+          consequence_text?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          existing_measures?: string | null
+          hazard: string
+          id?: string
+          level?: Database["public"]["Enums"]["ik_risk_level"] | null
+          location_id: string
+          probability: number
+          score?: number | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          assessment_id?: string
+          consequence?: number
+          consequence_text?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          existing_measures?: string | null
+          hazard?: string
+          id?: string
+          level?: Database["public"]["Enums"]["ik_risk_level"] | null
+          location_id?: string
+          probability?: number
+          score?: number | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_risk_items_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "ik_risk_assessments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_risk_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_risk_items_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_settings: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          food_safety_responsible_id: string | null
+          general_manager_id: string | null
+          hms_responsible_id: string | null
+          id: string
+          location_id: string
+          safety_rep_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          food_safety_responsible_id?: string | null
+          general_manager_id?: string | null
+          hms_responsible_id?: string | null
+          id?: string
+          location_id: string
+          safety_rep_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          food_safety_responsible_id?: string | null
+          general_manager_id?: string | null
+          hms_responsible_id?: string | null
+          id?: string
+          location_id?: string
+          safety_rep_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_settings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_settings_food_safety_responsible_id_fkey"
+            columns: ["food_safety_responsible_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_settings_general_manager_id_fkey"
+            columns: ["general_manager_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_settings_hms_responsible_id_fkey"
+            columns: ["hms_responsible_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_settings_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: true
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_settings_safety_rep_id_fkey"
+            columns: ["safety_rep_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ik_temperature_logs: {
+        Row: {
+          comment: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deviation_id: string | null
+          id: string
+          location_id: string
+          measured_at: string
+          unit_id: string
+          updated_at: string
+          value_c: number
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deviation_id?: string | null
+          id?: string
+          location_id: string
+          measured_at?: string
+          unit_id: string
+          updated_at?: string
+          value_c: number
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deviation_id?: string | null
+          id?: string
+          location_id?: string
+          measured_at?: string
+          unit_id?: string
+          updated_at?: string
+          value_c?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ik_temperature_logs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_temperature_logs_deviation_id_fkey"
+            columns: ["deviation_id"]
+            isOneToOne: false
+            referencedRelation: "ik_deviations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_temperature_logs_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_temperature_logs_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "ik_cold_units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       locations: {
         Row: {
           city: string | null
@@ -2648,6 +4090,11 @@ export type Database = {
         Args: { loc: string; p_from: string; p_to: string }
         Returns: number
       }
+      ik_dashboard: { Args: { loc: string }; Returns: Json }
+      ik_generate_occurrences: {
+        Args: { loc: string; p_from: string; p_to: string }
+        Returns: number
+      }
       push_targets: {
         Args: { employee_ids: string[] }
         Returns: {
@@ -2690,6 +4137,22 @@ export type Database = {
         | "long_break"
       discount_kind: "amount" | "percent"
       employment_type: "fixed" | "hourly"
+      ik_category: "hms" | "mattrygghet" | "miljo" | "kunde"
+      ik_deviation_source: "manuell" | "temperatur" | "varemottak"
+      ik_deviation_status: "apen" | "under_behandling" | "lukket"
+      ik_entity: "avvik" | "varemottak" | "handbok" | "sertifikat"
+      ik_event_kind: "kommentar" | "status" | "tiltak"
+      ik_frequency:
+        | "daglig"
+        | "ukentlig"
+        | "manedlig"
+        | "kvartalsvis"
+        | "halvarlig"
+        | "arlig"
+      ik_occurrence_status: "planlagt" | "utfort" | "hoppet_over"
+      ik_risk_level: "lav" | "middels" | "hoy"
+      ik_severity: "lav" | "middels" | "hoy" | "kritisk"
+      ik_unit_kind: "kjol" | "frys" | "varmholding"
       order_status: "new" | "in_progress" | "ready" | "completed" | "cancelled"
       pay_period_status: "in_progress" | "needs_lock" | "locked"
       payment_status: "unpaid" | "paid" | "refunded"
@@ -2849,6 +4312,23 @@ export const Constants = {
       ],
       discount_kind: ["amount", "percent"],
       employment_type: ["fixed", "hourly"],
+      ik_category: ["hms", "mattrygghet", "miljo", "kunde"],
+      ik_deviation_source: ["manuell", "temperatur", "varemottak"],
+      ik_deviation_status: ["apen", "under_behandling", "lukket"],
+      ik_entity: ["avvik", "varemottak", "handbok", "sertifikat"],
+      ik_event_kind: ["kommentar", "status", "tiltak"],
+      ik_frequency: [
+        "daglig",
+        "ukentlig",
+        "manedlig",
+        "kvartalsvis",
+        "halvarlig",
+        "arlig",
+      ],
+      ik_occurrence_status: ["planlagt", "utfort", "hoppet_over"],
+      ik_risk_level: ["lav", "middels", "hoy"],
+      ik_severity: ["lav", "middels", "hoy", "kritisk"],
+      ik_unit_kind: ["kjol", "frys", "varmholding"],
       order_status: ["new", "in_progress", "ready", "completed", "cancelled"],
       pay_period_status: ["in_progress", "needs_lock", "locked"],
       payment_status: ["unpaid", "paid", "refunded"],

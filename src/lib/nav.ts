@@ -33,6 +33,8 @@ import {
   UserCircle,
   ShieldCheck,
   SlidersHorizontal,
+  ShieldAlert,
+  ClipboardCheck,
   type LucideIcon,
 } from "lucide-react";
 import type { Dict } from "@/lib/i18n";
@@ -152,6 +154,18 @@ export const NAV: NavGroup[] = [
       leaf("innstillinger", "/vaktplan/innstillinger", SlidersHorizontal, 7,
         { nb: "Innstillinger for vaktplan", en: "Schedule settings" },
         { nb: "Roller, lønn, stempling og avtalemaler settes opp her.", en: "Roles, pay, punching and contract templates are set up here." }),
+    ],
+  },
+  {
+    key: "internkontroll",
+    icon: ClipboardCheck,
+    children: [
+      leaf("ikOversikt", "/internkontroll/oversikt", LayoutGrid, 11,
+        { nb: "Ingen data ennå", en: "No data yet" },
+        { nb: "Oversikt over avvik, risiko og årshjul.", en: "Overview of deviations, risks and the annual plan." }),
+      leaf("avvik", "/internkontroll/avvik", ShieldAlert, 11,
+        { nb: "Ingen avvik", en: "No deviations" },
+        { nb: "Registrer avvik når noe går galt, så det blir fulgt opp.", en: "Register deviations so they are followed up." }),
     ],
   },
   {

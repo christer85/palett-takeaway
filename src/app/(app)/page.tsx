@@ -8,6 +8,9 @@ import { OpenStatusBadge } from "@/components/home/OpenStatusBadge";
 import { SetupCard } from "@/components/home/SetupCard";
 import { KeyFigures } from "@/components/home/KeyFigures";
 import { HoursCard } from "@/components/home/HoursCard";
+import { IkSummary } from "@/components/ik/IkSummary";
+import { getIkDashboard } from "@/lib/data/ik";
+import { CardTitle } from "@/components/ui/Card";
 
 export default async function HomePage() {
   const { dict, lang } = await getPrefs();
@@ -15,7 +18,10 @@ export default async function HomePage() {
   const store = await getStore(current!.id);
   const items = getSetupItems(store, lang);
   const setupDone = items.every((i) => i.state === "done");
-  const figures = setupDone ? await getTodayFigures(current!.id) : null;
+  const [figures, ik] = await Promise.all([
+    setupDone ? getTodayFigures(current!.id) : Promise.resolve(null),
+    getIkDashboard(current!.id).catch(() => null),
+  ]);
 
   const now = new Date();
   const nb = lang === "nb";
@@ -32,6 +38,13 @@ export default async function HomePage() {
         </div>
 
         {figures && <KeyFigures figures={figures} lang={lang} />}
+
+        {ik && (
+          <section className="space-y-3">
+            <CardTitle>{dict.nav.internkontroll}</CardTitle>
+            <IkSummary data={ik} isManager={current!.role !== "employee"} compact />
+          </section>
+        )}
 
         {setupDone ? (
           <div className="max-w-md">
