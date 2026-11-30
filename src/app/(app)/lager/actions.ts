@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getStockContext } from "@/lib/data/stock";
+import { userNames } from "@/lib/data/ik";
 import { ORDER_METHODS, UNITS } from "@/lib/stock";
 
 export type Result = { ok: boolean; message?: string; id?: string };
@@ -394,4 +395,144 @@ export async function importSuppliers(rows: ImportSupplierRow[]): Promise<Result
   }
   revalidatePath("/lager", "layout");
   return { ok: true, message: `Importert: ${created} nye og ${updated} oppdaterte leverandører.` };
+}
+
+// Lagerbevegelser ------------------------------------------------------------------------------------
+
+/** Svinn, intern bruk eller varemottak uten bestilling. Antall i grunnenhet (positivt tall). */
+export async function addMovement(input: { item_id: string; type: "svinn" | "intern" | "mottak"; qty: number; comment: string; occurred_at?: string | null }): Promise<Result> {
+  const ctx = await getStockContext();
+  if (!["svinn", "intern", "mottak"].includes(input.type)) return fail("Ugyldig type.");
+  if (!(input.qty > 0) || input.qty > 1_000_000) return fail("Antall må være større enn 0.");
+  if (input.type === "svinn" && !input.comment.trim()) return fail("Skriv kort hva som skjedde, f.eks. «gått ut på dato».");
+  const supabase = await createClient();
+  const occurred = input.occurred_at ? new Date(input.occurred_at) : new Date();
+  if (Number.isNaN(occurred.getTime()) || occurred.getTime() > Date.now() + 5 * 60_000) return fail("Ugyldig tidspunkt.");
+  const { error } = await supabase.from("stock_movements").insert({
+    location_id: ctx.locationId,
+    item_id: input.item_id,
+    type: input.type,
+    qty: input.type === "mottak" ? input.qty : -input.qty,
+    comment: clean(input.comment),
+    occurred_at: occurred.toISOString(),
+  });
+  if (error) return dbError(error, "Kunne ikke registrere.");
+  const label = input.type === "svinn" ? "Svinn" : input.type === "intern" ? "Intern bruk" : "Varemottak";
+  return done(`${label} er registrert.`);
+}
+
+/** Rett en feilført bevegelse: lager en motpostering (originalen beholdes). */
+export async function correctMovement(movementId: string, comment: string): Promise<Result> {
+  const ctx = await getStockContext();
+  if (!ctx.isManager) return fail("Bare ledere kan rette bevegelser.");
+  const supabase = await createClient();
+  const { data: m } = await supabase.from("stock_movements").select("id, item_id, type, qty, location_id, purchase_order_line_id").eq("id", movementId).maybeSingle();
+  if (!m || m.location_id !== ctx.locationId) return fail("Fant ikke bevegelsen.");
+  if (m.type === "salg") return fail("Salg rettes fra ordren.");
+  const { data: already } = await supabase.from("stock_movements").select("id").eq("corrects_id", movementId).limit(1);
+  if (already?.length) return fail("Bevegelsen er allerede rettet.");
+  const { error } = await supabase.from("stock_movements").insert({
+    location_id: ctx.locationId,
+    item_id: m.item_id,
+    type: m.type,
+    qty: -Number(m.qty),
+    corrects_id: m.id,
+    purchase_order_line_id: m.purchase_order_line_id,
+    comment: clean(comment) ?? "Rettet",
+  });
+  if (error) return dbError(error, "Kunne ikke rette.");
+  return done("Bevegelsen er rettet.");
+}
+
+// Varetelling ------------------------------------------------------------------------------------------
+
+export async function startCount(input: { title: string; category_id: string | null }): Promise<Result> {
+  const ctx = await getStockContext();
+  const supabase = await createClient();
+  const { data: open } = await supabase.from("stock_counts").select("id").eq("location_id", ctx.locationId).eq("status", "pagar").limit(1);
+  if (open?.length) return { ok: false, message: "Det pågår allerede en telling. Fullfør eller forkast den først.", id: open[0].id };
+  let q = supabase.from("stock_items").select("id").eq("organization_id", ctx.organizationId).eq("is_active", true);
+  if (input.category_id) q = q.eq("category_id", input.category_id);
+  const { data: items } = await q;
+  if (!items?.length) return fail("Ingen aktive varer å telle.");
+  const { data: count, error } = await supabase
+    .from("stock_counts")
+    .insert({ location_id: ctx.locationId, title: clean(input.title), category_id: input.category_id })
+    .select("id")
+    .single();
+  if (error) return dbError(error, "Kunne ikke starte tellingen.");
+  const { error: e2 } = await supabase
+    .from("stock_count_lines")
+    .insert(items.map((i) => ({ location_id: ctx.locationId, stock_count_id: count.id, item_id: i.id })));
+  if (e2) return dbError(e2, "Kunne ikke legge til varene i tellingen.");
+  return done("Tellingen er startet.", count.id);
+}
+
+/** Før opp talt antall (grunnenhet). null = ikke talt. Lagres med en gang. */
+export async function setCounted(lineId: string, qty: number | null): Promise<Result> {
+  const ctx = await getStockContext();
+  if (qty !== null && (!(qty >= 0) || qty > 1_000_000)) return fail("Ugyldig antall.");
+  const supabase = await createClient();
+  const { data: line } = await supabase
+    .from("stock_count_lines")
+    .select("id, stock_counts!inner (status)")
+    .eq("id", lineId)
+    .eq("location_id", ctx.locationId)
+    .maybeSingle();
+  if (!line) return fail("Fant ikke linjen.");
+  if ((line.stock_counts as unknown as { status: string }).status !== "pagar") return fail("Tellingen er avsluttet.");
+  const { error } = await supabase
+    .from("stock_count_lines")
+    .update({ counted_qty: qty, counted_by: qty === null ? null : ctx.userId, counted_at: qty === null ? null : new Date().toISOString() })
+    .eq("id", lineId);
+  if (error) return dbError(error, "Kunne ikke lagre antallet.");
+  return { ok: true };
+}
+
+export async function finishCount(countId: string): Promise<Result> {
+  await getStockContext();
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("finish_stock_count", { p_count: countId });
+  if (error) return fail(error.message.includes("avsluttet") ? "Tellingen er allerede avsluttet." : "Kunne ikke fullføre tellingen.");
+  return done(data ? `Tellingen er fullført. ${data} ${data === 1 ? "vare ble justert" : "varer ble justert"}.` : "Tellingen er fullført. Ingen avvik.", countId);
+}
+
+export async function discardCount(countId: string): Promise<Result> {
+  const ctx = await getStockContext();
+  const supabase = await createClient();
+  const { error } = await supabase.from("stock_counts").update({ status: "forkastet" }).eq("id", countId).eq("location_id", ctx.locationId).eq("status", "pagar");
+  if (error) return dbError(error, "Kunne ikke forkaste tellingen.");
+  return done("Tellingen er forkastet. Beholdningen er ikke endret.", countId);
+}
+
+export type HistoryRow = { id: string; type: string; qty: number; occurred_at: string; comment: string | null; by: string; corrected: boolean; corrects: boolean; source: string | null };
+
+/** Siste bevegelser for en vare på valgt sted. */
+export async function getItemHistory(itemId: string): Promise<HistoryRow[]> {
+  const ctx = await getStockContext();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("stock_movements")
+    .select("id, type, qty, occurred_at, comment, created_by, corrects_id, purchase_order_line_id, stock_count_id, purchase_order_lines (purchase_orders (number))")
+    .eq("location_id", ctx.locationId)
+    .eq("item_id", itemId)
+    .order("occurred_at", { ascending: false })
+    .limit(100);
+  const rows = data ?? [];
+  const names = await userNames(rows.map((r) => r.created_by));
+  const corrected = new Set(rows.map((r) => r.corrects_id).filter(Boolean));
+  return rows.map((r) => {
+    const po = (r.purchase_order_lines as unknown as { purchase_orders: { number: number } | null } | null)?.purchase_orders;
+    return {
+      id: r.id,
+      type: r.type,
+      qty: Number(r.qty),
+      occurred_at: r.occurred_at,
+      comment: r.comment,
+      by: r.created_by ? (names[r.created_by] ?? "Ukjent") : "System",
+      corrected: corrected.has(r.id),
+      corrects: !!r.corrects_id,
+      source: po ? `Bestilling #${po.number}` : r.stock_count_id ? "Varetelling" : null,
+    };
+  });
 }
