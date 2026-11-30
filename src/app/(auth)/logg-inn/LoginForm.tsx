@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n/client";
 import { t } from "@/lib/i18n";
@@ -21,7 +21,13 @@ function normalizePhone(input: string): string | null {
   return /^47[2-9]\d{7}$/.test(d) ? d : null;
 }
 
-export function LoginForm({ next, callbackError }: { next: string; callbackError?: boolean }) {
+export function LoginForm({
+  next,
+  callbackError,
+}: {
+  next: string;
+  callbackError?: boolean;
+}) {
   const { dict } = useI18n();
   const supabase = useRef(createClient()).current;
   const [mode, setMode] = useState<"email" | "phone">("email");
@@ -29,8 +35,12 @@ export function LoginForm({ next, callbackError }: { next: string; callbackError
   const [input, setInput] = useState("");
   const [target, setTarget] = useState("");
   const [code, setCode] = useState("");
-  const [error, setError] = useState<string | null>(callbackError ? dict.login.callbackError : null);
-  const [busy, setBusy] = useState<null | "code" | "google" | "azure">(null);
+  const [error, setError] = useState<string | null>(
+    callbackError ? dict.login.callbackError : null,
+  );
+  const [busy, setBusy] = useState<null | "code" | "password">(null);
+  const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const codeRef = useRef<HTMLInputElement>(null);
 
@@ -44,13 +54,30 @@ export function LoginForm({ next, callbackError }: { next: string; callbackError
     if (step === "code") codeRef.current?.focus();
   }, [step]);
 
-  const callbackUrl = () => `${window.location.origin}/auth/callback?neste=${encodeURIComponent(next)}`;
+  const callbackUrl = () =>
+    `${window.location.origin}/auth/callback?neste=${encodeURIComponent(next)}`;
 
   function mapError(message: string, status?: number) {
     const m = message.toLowerCase();
-    if (status === 429 || m.includes("rate limit") || m.includes("security purposes")) return dict.login.rateLimited;
-    if (m.includes("provider") || m.includes("not enabled") || m.includes("signups not allowed")) return dict.login.providerOff;
-    if (m.includes("token") || m.includes("otp") || m.includes("expired") || m.includes("invalid")) return dict.login.invalidCode;
+    if (
+      status === 429 ||
+      m.includes("rate limit") ||
+      m.includes("security purposes")
+    )
+      return dict.login.rateLimited;
+    if (
+      m.includes("provider") ||
+      m.includes("not enabled") ||
+      m.includes("signups not allowed")
+    )
+      return dict.login.providerOff;
+    if (
+      m.includes("token") ||
+      m.includes("otp") ||
+      m.includes("expired") ||
+      m.includes("invalid")
+    )
+      return dict.login.invalidCode;
     return dict.login.genericError;
   }
 
@@ -59,7 +86,10 @@ export function LoginForm({ next, callbackError }: { next: string; callbackError
     setError(null);
     const { error } =
       mode === "email"
-        ? await supabase.auth.signInWithOtp({ email: to, options: { emailRedirectTo: callbackUrl(), shouldCreateUser: true } })
+        ? await supabase.auth.signInWithOtp({
+            email: to,
+            options: { emailRedirectTo: callbackUrl(), shouldCreateUser: true },
+          })
         : await supabase.auth.signInWithOtp({ phone: to });
     setBusy(null);
     if (error) {
@@ -72,9 +102,12 @@ export function LoginForm({ next, callbackError }: { next: string; callbackError
 
   async function onStart(e: React.FormEvent) {
     e.preventDefault();
-    const value = mode === "email" ? input.trim().toLowerCase() : normalizePhone(input);
+    const value =
+      mode === "email" ? input.trim().toLowerCase() : normalizePhone(input);
     if (!value || (mode === "email" && !EMAIL.test(value))) {
-      setError(mode === "email" ? dict.login.invalidEmail : dict.login.invalidPhone);
+      setError(
+        mode === "email" ? dict.login.invalidEmail : dict.login.invalidPhone,
+      );
       return;
     }
     setTarget(value);
@@ -88,60 +121,86 @@ export function LoginForm({ next, callbackError }: { next: string; callbackError
     setError(null);
     const { error } =
       mode === "email"
-        ? await supabase.auth.verifyOtp({ email: target, token: code, type: "email" })
-        : await supabase.auth.verifyOtp({ phone: target, token: code, type: "sms" });
+        ? await supabase.auth.verifyOtp({
+            email: target,
+            token: code,
+            type: "email",
+          })
+        : await supabase.auth.verifyOtp({
+            phone: target,
+            token: code,
+            type: "sms",
+          });
     if (error) {
       setBusy(null);
       setError(mapError(error.message, error.status));
       setCode("");
       return;
     }
+    // Passord er påkrevd: første gang sendes brukeren til «Lag passord».
+    if (mode === "email") {
+      const { data: hasPassword } = await supabase.rpc("has_password");
+      if (hasPassword === false)
+        return window.location.assign(
+          `/sett-passord?neste=${encodeURIComponent(next)}`,
+        );
+    }
     // Full innlasting så server-komponentene får den nye sesjonen.
     window.location.assign(next);
   }
 
-  async function oauth(provider: "google" | "azure") {
-    setBusy(provider);
+  async function onPassword(e: React.FormEvent) {
+    e.preventDefault();
+    const email = input.trim().toLowerCase();
+    if (!EMAIL.test(email)) return setError(dict.login.invalidEmail);
+    if (!password) return setError(dict.login.passwordMissing);
+    setBusy("password");
     setError(null);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: callbackUrl(), scopes: provider === "azure" ? "email openid profile" : undefined },
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
     });
     if (error) {
       setBusy(null);
-      setError(mapError(error.message, error.status));
+      const code = (error as { code?: string }).code;
+      if (error.status === 429 || code === "over_request_rate_limit")
+        return setError(dict.login.rateLimited);
+      if (
+        code === "invalid_credentials" ||
+        error.message.toLowerCase().includes("invalid login")
+      )
+        return setError(dict.login.wrongPassword);
+      return setError(dict.login.genericError);
     }
-    // Ellers sendes nettleseren videre til Google/Microsoft
+    window.location.assign(next);
+  }
+
+  async function onCodeInstead() {
+    const value = input.trim().toLowerCase();
+    if (!EMAIL.test(value)) return setError(dict.login.invalidEmail);
+    setTarget(value);
+    if (await sendCode(value)) setStep("code");
   }
 
   if (step === "start") {
     return (
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-ink">{dict.login.title}</h1>
-        {mode === "email" && <p className="mt-1.5 text-sm text-muted">{dict.login.subtitle}</p>}
-
+        <h1 className="text-xl font-semibold tracking-tight text-ink">
+          {dict.login.title}
+        </h1>
         {mode === "email" && (
-          <>
-            <div className="mt-6 space-y-2">
-              <Button type="button" className="h-11 w-full" disabled={!!busy} onClick={() => oauth("google")}>
-                {busy === "google" ? <Loader2 className="size-4 animate-spin" /> : <GoogleIcon />}
-                {dict.login.google}
-              </Button>
-              <Button type="button" className="h-11 w-full" disabled={!!busy} onClick={() => oauth("azure")}>
-                {busy === "azure" ? <Loader2 className="size-4 animate-spin" /> : <MicrosoftIcon />}
-                {dict.login.microsoft}
-              </Button>
-            </div>
-            <div className="my-5 flex items-center gap-3 text-[13px] text-muted">
-              <span className="h-px flex-1 bg-line" />
-              {dict.login.or}
-              <span className="h-px flex-1 bg-line" />
-            </div>
-          </>
+          <p className="mt-1.5 text-sm text-muted">{dict.login.subtitle}</p>
         )}
 
-        <form onSubmit={onStart} noValidate className={mode === "phone" ? "mt-6" : undefined}>
-          <label htmlFor="login-id" className="mb-1.5 block text-sm font-medium text-ink">
+        <form
+          onSubmit={mode === "email" ? onPassword : onStart}
+          noValidate
+          className="mt-6"
+        >
+          <label
+            htmlFor="login-id"
+            className="mb-1.5 block text-sm font-medium text-ink"
+          >
             {mode === "email" ? dict.login.email : dict.login.phone}
           </label>
           {mode === "email" ? (
@@ -159,7 +218,9 @@ export function LoginForm({ next, callbackError }: { next: string; callbackError
             />
           ) : (
             <div className="flex h-11 items-center rounded-xl border border-line bg-card focus-within:ring-2 focus-within:ring-ring">
-              <span className="border-r border-line px-3 text-sm text-muted">+47</span>
+              <span className="border-r border-line px-3 text-sm text-muted">
+                +47
+              </span>
               <input
                 id="login-id"
                 type="tel"
@@ -175,17 +236,80 @@ export function LoginForm({ next, callbackError }: { next: string; callbackError
             </div>
           )}
 
+          {mode === "email" && (
+            <>
+              <label
+                htmlFor="login-password"
+                className="mt-4 mb-1.5 block text-sm font-medium text-ink"
+              >
+                {dict.login.password}
+              </label>
+              <div className="relative">
+                <input
+                  id="login-password"
+                  type={showPw ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-line bg-card px-3 pr-11 text-[15px] text-ink outline-none focus:ring-2 focus:ring-ring"
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "login-error" : undefined}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw(!showPw)}
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1.5 text-muted hover:text-ink"
+                  aria-label={
+                    showPw ? dict.login.hidePassword : dict.login.showPassword
+                  }
+                >
+                  {showPw ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )}
+                </button>
+              </div>
+            </>
+          )}
+
           {error && (
-            <p id="login-error" role="alert" className="mt-2 text-sm text-crit-fg">
+            <p
+              id="login-error"
+              role="alert"
+              className="mt-2 text-sm text-crit-fg"
+            >
               {error}
             </p>
           )}
 
-          <Button type="submit" variant="primary" disabled={!!busy} className="mt-4 h-11 w-full">
-            {busy === "code" && <Loader2 className="size-4 animate-spin" />}
-            {dict.login.sendCode}
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!!busy}
+            className="mt-4 h-11 w-full"
+          >
+            {!!busy && busy === (mode === "email" ? "password" : "code") && (
+              <Loader2 className="size-4 animate-spin" />
+            )}
+            {mode === "email" ? dict.login.signIn : dict.login.sendCode}
           </Button>
         </form>
+
+        {mode === "email" && (
+          <div className="mt-5 border-t border-line pt-4 text-center">
+            <p className="text-[13px] text-muted">{dict.login.firstTime}</p>
+            <Button
+              type="button"
+              disabled={!!busy}
+              onClick={onCodeInstead}
+              className="mt-2 h-10 w-full"
+            >
+              {busy === "code" && <Loader2 className="size-4 animate-spin" />}
+              {dict.login.codeInstead}
+            </Button>
+          </div>
+        )}
 
         {PHONE_LOGIN && (
           <button
@@ -218,9 +342,13 @@ export function LoginForm({ next, callbackError }: { next: string; callbackError
         <ArrowLeft className="size-4" />
         {dict.login.changeEmail}
       </button>
-      <h1 className="text-xl font-semibold tracking-tight text-ink">{dict.login.codeTitle}</h1>
+      <h1 className="text-xl font-semibold tracking-tight text-ink">
+        {dict.login.codeTitle}
+      </h1>
       <p className="mt-1.5 text-sm text-muted">
-        {mode === "email" ? t(dict.login.codeSent, { target }) : t(dict.login.codeSentSms, { target: formatPhone(target) })}
+        {mode === "email"
+          ? t(dict.login.codeSent, { target })
+          : t(dict.login.codeSentSms, { target: formatPhone(target) })}
       </p>
 
       <label htmlFor="code" className="sr-only">
@@ -245,7 +373,12 @@ export function LoginForm({ next, callbackError }: { next: string; callbackError
         </p>
       )}
 
-      <Button type="submit" variant="primary" disabled={!!busy || code.length !== 6} className="mt-5 h-11 w-full">
+      <Button
+        type="submit"
+        variant="primary"
+        disabled={!!busy || code.length !== 6}
+        className="mt-5 h-11 w-full"
+      >
         {busy && <Loader2 className="size-4 animate-spin" />}
         {dict.login.verify}
       </Button>
@@ -256,30 +389,10 @@ export function LoginForm({ next, callbackError }: { next: string; callbackError
         onClick={() => sendCode(target)}
         className="mt-3 w-full text-center text-sm text-muted hover:text-ink disabled:hover:text-muted"
       >
-        {cooldown > 0 ? t(dict.login.resendIn, { s: cooldown }) : dict.login.resend}
+        {cooldown > 0
+          ? t(dict.login.resendIn, { s: cooldown })
+          : dict.login.resend}
       </button>
     </form>
-  );
-}
-
-function GoogleIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
-      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8Z" />
-      <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24Z" />
-      <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1Z" />
-      <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9Z" />
-    </svg>
-  );
-}
-
-function MicrosoftIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
-      <path fill="#F25022" d="M1 1h10.5v10.5H1z" />
-      <path fill="#7FBA00" d="M12.5 1H23v10.5H12.5z" />
-      <path fill="#00A4EF" d="M1 12.5h10.5V23H1z" />
-      <path fill="#FFB900" d="M12.5 12.5H23V23H12.5z" />
-    </svg>
   );
 }

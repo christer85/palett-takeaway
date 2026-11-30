@@ -92,7 +92,7 @@ export function AccessView({ crumbs, people, canEdit, roleLabels }: { crumbs: st
         </Card>
         <p className="flex items-start gap-2 text-[13px] text-muted">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-          Tilgang gis på e-postadresse. Personen logger inn med en engangskode på e-post eller med Google/Microsoft. Ledere styrer vaktplan for avdelingene de er satt som leder for under Vaktplan → Innstillinger.
+          Tilgang gis på e-postadresse. Første gang logger personen inn med en kode på e-post og lager et passord. Deretter brukes e-post og passord. Ledere styrer vaktplan for avdelingene de er satt som leder for under Vaktplan → Innstillinger.
         </p>
       </div>
 
@@ -111,7 +111,7 @@ export function AccessView({ crumbs, people, canEdit, roleLabels }: { crumbs: st
           <div>
             <label htmlFor="a-phone" className="mb-1.5 block text-sm font-medium">E-postadresse</label>
             <input id="a-phone" type="email" autoFocus className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="navn@firma.no" />
-            <p className="mt-1 text-[13px] text-muted">Personen logger inn med en kode på e-post, eller med Google/Microsoft på samme adresse.</p>
+            <p className="mt-1 text-[13px] text-muted">Personen logger inn første gang med en kode på e-post og lager så et passord.</p>
           </div>
           <fieldset>
             <legend className="mb-1.5 text-sm font-medium">Rolle</legend>

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { IdCard, Loader2, LogOut, MapPin, ShieldCheck } from "lucide-react";
+import { IdCard, KeyRound, Loader2, LogOut, MapPin, ShieldCheck } from "lucide-react";
 import { ikDateTime } from "@/lib/ik";
 import { formatPhone } from "@/lib/format";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -14,9 +14,12 @@ import { Modal } from "@/components/ui/Modal";
 import { toast } from "@/components/ui/Toast";
 import { inputClass } from "@/components/forms/Field";
 import { saveMyName, signOutEverywhere } from "./actions";
+import { setPassword } from "@/app/(auth)/sett-passord/actions";
+import { PasswordFields } from "@/components/forms/PasswordFields";
+import { passwordProblem } from "@/lib/password";
 
 type Role = "full" | "leader" | "employee";
-const PROVIDER: Record<string, string> = { email: "E-post med kode", google: "Google", azure: "Microsoft", phone: "Mobilnummer" };
+const PROVIDER: Record<string, string> = { email: "E-post og passord (kode ved behov)", phone: "Mobilnummer" };
 
 export function ProfileView(props: {
   crumbs: string[];
@@ -32,6 +35,8 @@ export function ProfileView(props: {
   const router = useRouter();
   const [name, setName] = useState(props.name);
   const [confirm, setConfirm] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pw, setPw] = useState({ password: "", repeat: "", error: null as string | null });
   const [pending, start] = useTransition();
   const suggestion = !props.name && props.employees[0]?.name;
 
@@ -109,10 +114,47 @@ export function ProfileView(props: {
 
         <Card>
           <CardTitle>Sikkerhet</CardTitle>
-          <p className="mt-0.5 text-sm text-muted">Har du mistet telefonen eller logget inn på en annen maskin? Logg ut overalt, så må du logge inn på nytt med kode.</p>
-          <Button className="mt-4" onClick={() => setConfirm(true)}><LogOut className="size-4" /> Logg ut på alle enheter</Button>
+          <p className="mt-0.5 text-sm text-muted">Bytt passord jevnlig, og alltid hvis noen andre kan ha sett det. Har du mistet telefonen eller logget inn på en annen maskin? Logg ut overalt.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button onClick={() => { setPw({ password: "", repeat: "", error: null }); setPwOpen(true); }}><KeyRound className="size-4" /> Bytt passord</Button>
+            <Button onClick={() => setConfirm(true)}><LogOut className="size-4" /> Logg ut på alle enheter</Button>
+          </div>
         </Card>
       </div>
+
+      <Modal open={pwOpen} onClose={() => setPwOpen(false)} title="Bytt passord">
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            const problem = pw.password !== pw.repeat ? "Passordene er ikke like." : passwordProblem(pw.password, props.email);
+            if (problem) return setPw({ ...pw, error: problem });
+            start(async () => {
+              const r = await setPassword(pw.password, pw.repeat);
+              if (!r.ok) return setPw((s) => ({ ...s, error: r.message ?? "Kunne ikke lagre passordet." }));
+              setPwOpen(false);
+              toast("Passordet er byttet.");
+            });
+          }}
+        >
+          <input type="email" name="username" autoComplete="username" value={props.email} readOnly hidden />
+          <PasswordFields
+            password={pw.password}
+            repeat={pw.repeat}
+            onPassword={(v) => setPw({ ...pw, password: v, error: null })}
+            onRepeat={(v) => setPw({ ...pw, repeat: v, error: null })}
+            disabled={pending}
+          />
+          {pw.error && <p role="alert" className="mt-3 text-sm text-crit-fg">{pw.error}</p>}
+          <div className="mt-5 flex justify-end gap-2">
+            <Button type="button" onClick={() => setPwOpen(false)}>Avbryt</Button>
+            <Button type="submit" variant="primary" disabled={pending}>
+              {pending && <Loader2 className="size-4 animate-spin" />}
+              Lagre passord
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal open={confirm} onClose={() => setConfirm(false)} title="Logge ut overalt?">
         <p className="text-sm text-muted">Du blir logget ut her og på alle andre enheter.</p>

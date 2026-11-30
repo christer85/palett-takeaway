@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { ShieldOff } from "lucide-react";
 import { getAccess } from "@/lib/locations";
+import { createClient } from "@/lib/supabase/server";
 import { getPrefs } from "@/lib/i18n/server";
 import { formatPhone } from "@/lib/format";
 import { ShellProvider } from "@/components/shell/ShellProvider";
@@ -43,6 +44,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </div>
     );
+  }
+
+  // Passord er påkrevd: etter første innlogging med kode må brukeren lage et (gjelder e-postbrukere)
+  if (access.email) {
+    const supabase = await createClient();
+    const { data: hasPassword } = await supabase.rpc("has_password");
+    if (hasPassword === false) redirect("/sett-passord");
   }
 
   return (

@@ -1,9 +1,8 @@
 # Oppsett: innlogging og publisering (fase 10)
 
-Innlogging skjer med **e-post (engangskode)** eller **Google / Microsoft**. Tilgang gis på e-postadresse under *Innstillinger → Tilgang*. Den som logger inn får tilgang først når e-postadressen er bekreftet (koden er tastet inn, eller Google/Microsoft har bekreftet adressen).
+Innlogging skjer med **e-post og passord**. Første gang (og ved glemt passord) logger man inn med en **engangskode på e-post**, og må da lage et passord før man kommer videre. Tilgang gis på e-postadresse under *Innstillinger → Tilgang*. Den som logger inn får tilgang først når e-postadressen er bekreftet med koden.
 
-Supabase-prosjekt: `rhxbbmbifgaumicfkzto` · Callback-adresse for Google/Microsoft:
-`https://rhxbbmbifgaumicfkzto.supabase.co/auth/v1/callback`
+Supabase-prosjekt: `rhxbbmbifgaumicfkzto`
 
 ---
 
@@ -46,28 +45,20 @@ Supabase sin innebygde e-post sender bare til medlemmer av Supabase-organisasjon
    - Avsender: `noreply@palett.no`, navn: `Palett`
 4. Authentication → **Rate Limits**: sett «Emails sent per hour» til f.eks. 100.
 
-## 5. Google
+## 5. Passordkrav (Authentication → Sign In / Providers → Email)
 
-1. console.cloud.google.com → APIs & Services → **OAuth consent screen**: Extern, appnavn «Palett Backoffice», støtte-e-post, domene `palett.no`.
-2. **Credentials → Create credentials → OAuth client ID** → *Web application*
-   - Authorized JavaScript origins: `https://backoffice.palett.no`
-   - Authorized redirect URI: `https://rhxbbmbifgaumicfkzto.supabase.co/auth/v1/callback`
-3. Kopier *Client ID* og *Client secret* inn i Supabase → Providers → **Google** og slå den på.
+- **Minimum password length:** 8
+- **Password Requirements:** *Letters and digits*
+- **Secure password change:** av (appen krever at man er nylig innlogget uansett)
+- Google og Azure (Microsoft) skal stå **av**.
 
-## 6. Microsoft
+Appen sjekker de samme kravene, men innstillingen i Supabase er det som faktisk stopper svake passord.
 
-1. entra.microsoft.com → **App registrations → New registration**
-   - Navn «Palett Backoffice»
-   - Supported account types: *Accounts in any organizational directory and personal Microsoft accounts*
-   - Redirect URI (Web): `https://rhxbbmbifgaumicfkzto.supabase.co/auth/v1/callback`
-2. **Certificates & secrets → New client secret** (kopier *Value*, ikke ID).
-3. Supabase → Providers → **Azure**: Application (client) ID + secret. Azure Tenant URL kan stå tom (alle kontoer). Slå på.
-
-## 7. Telefon (valgfritt)
+## 6. Telefon (valgfritt)
 
 Testnummeret 4799999999 / 123456 kan beholdes for testing lokalt. Sett `NEXT_PUBLIC_PHONE_LOGIN=true` i `.env.local` for å vise «Logg inn med mobilnummer (test)». **Ikke** sett den i Vercel. Slå av Phone-provideren i Supabase når dere ikke trenger den lenger.
 
-## 8. Vercel
+## 7. Vercel
 
 Vercel-kontoen er på **Hobby**, som bare er lov for ikke-kommersiell bruk. Palett er en bedrift, så oppgrader til **Pro** (ca. 20 USD/mnd) før dere tar det i bruk.
 
@@ -79,10 +70,10 @@ Vercel-kontoen er på **Hobby**, som bare er lov for ikke-kommersiell bruk. Pale
 3. Settings → Functions → **Function Region**: Stockholm (`arn1`) – samme sted som databasen.
 4. Settings → Domains → legg til `backoffice.palett.no`. Legg inn DNS-posten Vercel viser (CNAME `backoffice` → `cname.vercel-dns.com`) hos domeneleverandøren.
 
-## 9. Sjekk etter publisering
+## 8. Sjekk etter publisering
 
 - [ ] `https://backoffice.palett.no` sender til innlogging
 - [ ] Kode på e-post kommer fram og virker
-- [ ] Google og Microsoft virker
+- [ ] Første innlogging med kode sender til «Lag et passord», og passordet virker neste gang
 - [ ] En person uten tilgang får «Du har ikke tilgang ennå»
 - [ ] Gi en kollega tilgang under Innstillinger → Tilgang og test

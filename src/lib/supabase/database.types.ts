@@ -4108,6 +4108,7 @@ export type Database = {
         Args: { loc: string; p_from: string; p_to: string }
         Returns: number
       }
+      has_password: { Args: never; Returns: boolean }
       ik_dashboard: { Args: { loc: string }; Returns: Json }
       ik_generate_occurrences: {
         Args: { loc: string; p_from: string; p_to: string }

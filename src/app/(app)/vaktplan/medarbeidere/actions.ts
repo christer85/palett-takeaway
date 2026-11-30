@@ -85,7 +85,7 @@ export async function saveEmployee(v: EmployeeInput): Promise<Result> {
   await supabase.from("vacation_balances").upsert({ employee_id: id!, year, location_id: loc, entitled_days: v.vacation_days, carried_over_days: v.carried_over_days });
 
   // Innlogging: gi tilgang som Ansatt (bare Full tilgang kan gi tilgang)
-  // Innlogging skjer med e-post (kode) eller Google/Microsoft.
+  // Innlogging skjer med e-post og passord (kode på e-post første gang).
   if (v.give_login && current.role === "full") {
     const email = v.email.trim().toLowerCase();
     if (!email) return { ok: true, message: "Medarbeideren er lagret, men trenger e-postadresse for å få innlogging." };

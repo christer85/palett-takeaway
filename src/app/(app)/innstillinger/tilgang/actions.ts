@@ -27,7 +27,7 @@ async function fullCount(loc: string) {
   return count ?? 0;
 }
 
-/** Gir tilgang på e-post (innlogging med kode eller Google/Microsoft). Telefon kan legges til som reserve. */
+/** Gir tilgang på e-post (innlogging med passord, eller kode på e-post første gang). Telefon kan legges til som reserve. */
 export async function addAccess(input: string, role: AccessRole): Promise<Result> {
   const a = await admin();
   if (!a) return { ok: false, message: "Bare brukere med full tilgang kan gi tilgang." };

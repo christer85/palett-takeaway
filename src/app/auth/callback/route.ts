@@ -8,7 +8,7 @@ function safeNext(value: string | null) {
 }
 
 /**
- * Retur fra Google/Microsoft (?code=) og fra innloggingslenken i e-post (?code= eller ?token_hash=&type=).
+ * Retur fra innloggingslenken i e-post (?code= eller ?token_hash=&type=).
  * Bytter koden mot en sesjon (informasjonskapsler) og sender brukeren videre.
  */
 export async function GET(request: NextRequest) {
