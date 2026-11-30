@@ -60,7 +60,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       initialCollapsed={sidebarCollapsed}
       locations={access.locations}
       initialLocationId={access.current.id}
-      user={{ phone: access.phone, email: access.email, name: access.name }}
+      user={{ id: access.userId, phone: access.phone, email: access.email, name: access.name }}
     >
       <div className="flex min-h-dvh bg-shell">
         <Sidebar />

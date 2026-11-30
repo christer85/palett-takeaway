@@ -37,6 +37,7 @@ export const nb = {
     fravaer: "Fravær",
     nyheter: "Nyheter",
     internkontroll: "Internkontroll",
+    varsler: "Varsler",
     ikOversikt: "Oversikt",
     avvik: "Avvik",
     ikMat: "IK-Mat",

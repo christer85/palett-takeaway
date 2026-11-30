@@ -2187,6 +2187,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          daily_check_hour: number
           deleted_at: string | null
           food_safety_responsible_id: string | null
           general_manager_id: string | null
@@ -2199,6 +2200,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          daily_check_hour?: number
           deleted_at?: string | null
           food_safety_responsible_id?: string | null
           general_manager_id?: string | null
@@ -2211,6 +2213,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          daily_check_hour?: number
           deleted_at?: string | null
           food_safety_responsible_id?: string | null
           general_manager_id?: string | null
@@ -2452,6 +2455,89 @@ export type Database = {
             columns: ["location_id"]
             isOneToOne: false
             referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_prefs: {
+        Row: {
+          off: string[]
+          push_off: string[]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          off?: string[]
+          push_off?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          off?: string[]
+          push_off?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_prefs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          body: string
+          created_at: string
+          dedupe_key: string | null
+          id: string
+          kind: string
+          location_id: string | null
+          read_at: string | null
+          title: string
+          url: string | null
+          user_id: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          dedupe_key?: string | null
+          id?: string
+          kind: string
+          location_id?: string | null
+          read_at?: string | null
+          title: string
+          url?: string | null
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          dedupe_key?: string | null
+          id?: string
+          kind?: string
+          location_id?: string | null
+          read_at?: string | null
+          title?: string
+          url?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]
@@ -4112,6 +4198,15 @@ export type Database = {
       ik_dashboard: { Args: { loc: string }; Returns: Json }
       ik_generate_occurrences: {
         Args: { loc: string; p_from: string; p_to: string }
+        Returns: number
+      }
+      notify_employees: {
+        Args: {
+          employee_ids: string[]
+          p_body: string
+          p_title: string
+          p_url?: string
+        }
         Returns: number
       }
       push_targets: {

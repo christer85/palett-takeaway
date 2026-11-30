@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardTitle } from "@/components/ui/Card";
 import { toast } from "@/components/ui/Toast";
 import { inputClass } from "@/components/forms/Field";
-import { saveIkRoles, type IkRoles } from "./actions";
+import { saveDailyCheckHour, saveIkRoles, type IkRoles } from "./actions";
 
 const ROLES: { key: keyof IkRoles; label: string; help: string }[] = [
   { key: "general_manager_id", label: "Daglig leder", help: "Har det overordnede ansvaret for internkontrollen." },
@@ -19,11 +19,12 @@ const ROLES: { key: keyof IkRoles; label: string; help: string }[] = [
   { key: "food_safety_responsible_id", label: "Ansvarlig for mattrygghet", help: "Følger opp IK-Mat: temperatur, varemottak, renhold og allergener." },
 ];
 
-export function IkSettingsView({ crumbs, employees, values }: { crumbs: string[]; employees: IkContext["employees"]; values: IkRoles }) {
+export function IkSettingsView({ crumbs, employees, values, checkHour }: { crumbs: string[]; employees: IkContext["employees"]; values: IkRoles; checkHour: number }) {
   const router = useRouter();
   const [v, setV] = useState(values);
   const [pending, start] = useTransition();
   const dirty = JSON.stringify(v) !== JSON.stringify(values);
+  const [hour, setHour] = useState(checkHour);
   return (
     <>
       <PageHeader crumbs={crumbs} />
@@ -49,6 +50,29 @@ export function IkSettingsView({ crumbs, employees, values }: { crumbs: string[]
               {pending && <Loader2 className="size-4 animate-spin" />} Lagre
             </Button>
           </div>
+        </Card>
+        <Card>
+          <CardTitle>Daglig sjekk og varsler</CardTitle>
+          <p className="mt-0.5 text-sm text-muted">
+            Hver dag sjekkes temperaturlogg, avvik over frist, årshjulet og kurs som går ut. Ledere og ansvarlige får varsel i appen. Velg et tidspunkt da temperaturen skal være logget.
+          </p>
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <div>
+              <label htmlFor="check-hour" className="mb-1.5 block text-sm font-medium">Tidspunkt</label>
+              <select id="check-hour" className={inputClass + " w-32"} value={hour} onChange={(e) => setHour(Number(e.target.value))}>
+                {Array.from({ length: 18 }, (_, i) => i + 6).map((h) => (
+                  <option key={h} value={h}>kl. {String(h).padStart(2, "0")}:00</option>
+                ))}
+              </select>
+            </div>
+            <Button variant="primary" disabled={hour === checkHour || pending}
+              onClick={() => start(async () => { const r = await saveDailyCheckHour(hour); toast(r.message, r.ok ? "ok" : "error"); if (r.ok) router.refresh(); })}>
+              Lagre
+            </Button>
+          </div>
+          <p className="mt-3 text-[12px] text-muted">
+            Hver enkelt velger selv hvilke varsler de vil ha under <Link href="/varsler?fane=innstillinger" className="text-accent hover:underline">Varsler → Innstillinger</Link>.
+          </p>
         </Card>
         <Card>
           <CardTitle>Annet oppsett</CardTitle>

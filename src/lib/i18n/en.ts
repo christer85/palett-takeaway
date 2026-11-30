@@ -39,6 +39,7 @@ export const en: Dict = {
     fravaer: "Absence",
     nyheter: "News",
     internkontroll: "Internal control",
+    varsler: "Notifications",
     ikOversikt: "Overview",
     avvik: "Deviations",
     ikMat: "Food safety",

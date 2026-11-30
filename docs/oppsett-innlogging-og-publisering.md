@@ -66,7 +66,8 @@ Vercel-kontoen er på **Hobby**, som bare er lov for ikke-kommersiell bruk. Pale
 2. Environment Variables (Production og Preview):
    - `NEXT_PUBLIC_SUPABASE_URL` = `https://rhxbbmbifgaumicfkzto.supabase.co`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = `sb_publishable_6OTi50h46FB7DQgcGfgXbw_YbIhb0AR`
-   - Valgfritt: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (push) og `TRIPLETEX_CONSUMER_TOKEN`, `TRIPLETEX_EMPLOYEE_TOKEN`, `TRIPLETEX_BASE_URL` (marker de hemmelige som *Sensitive*)
+   - Push-varsler (satt opp 30. nov): `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_DISPATCH_SECRET` (= `push_dispatch_secret` i Supabase Vault)
+   - Valgfritt: `TRIPLETEX_CONSUMER_TOKEN`, `TRIPLETEX_EMPLOYEE_TOKEN`, `TRIPLETEX_BASE_URL` (marker de hemmelige som *Sensitive*)
 3. Settings → Functions → **Function Region**: Stockholm (`arn1`) – samme sted som databasen.
 4. Settings → Domains → legg til `backoffice.palett.no`. Legg inn DNS-posten Vercel viser (CNAME `backoffice` → `cname.vercel-dns.com`) hos domeneleverandøren.
 
@@ -77,3 +78,9 @@ Vercel-kontoen er på **Hobby**, som bare er lov for ikke-kommersiell bruk. Pale
 - [ ] Første innlogging med kode sender til «Lag et passord», og passordet virker neste gang
 - [ ] En person uten tilgang får «Du har ikke tilgang ennå»
 - [ ] Gi en kollega tilgang under Innstillinger → Tilgang og test
+
+## Varsler og app
+
+- Varsler lagres i `public.notifications`. Databasen sender push videre til `https://backoffice.palett.no/api/varsler/send` med pg_net (adresse og hemmelighet i Supabase → Vault).
+- Daglig sjekk: pg_cron-jobben `ik-daglig-sjekk` kjører hver time og sjekker hvert sted én gang per dag ved valgt klokkeslett (Internkontroll → Innstillinger).
+- Appen installeres fra nettleseren: iPhone/iPad via Safari → Del → «Legg til på Hjem-skjerm»; Chrome/Edge via installer-ikonet i adresselinjen.

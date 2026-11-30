@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, BellOff, Clock, Loader2, Megaphone, Pin, Repeat, UserX } from "lucide-react";
+import { Clock, Loader2, Megaphone, Pin, Repeat, UserX } from "lucide-react";
 import type { MyPage } from "./data";
 import { formatDayLong, osloDateString } from "@/lib/format";
 import { formatHM, formatHours, minutes, osloDate, osloTime } from "@/lib/time";
@@ -15,7 +15,8 @@ import { Modal } from "@/components/ui/Modal";
 import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
-import { answerSwap, requestSwap, savePushSubscription, togglePunch } from "./actions";
+import { answerSwap, requestSwap, togglePunch } from "./actions";
+import { PushToggle } from "@/components/shell/PushToggle";
 
 export function MyPlan({ data }: { data: MyPage }) {
   const router = useRouter();
@@ -156,7 +157,7 @@ export function MyPlan({ data }: { data: MyPage }) {
           </Card>
         )}
 
-        <PushToggle />
+        <PushToggle className="w-full" onLabel="Få varsel om ny vaktplan og bytter" />
       </div>
 
       {swap && <SwapDialog shift={swap} data={data} onClose={() => setSwap(null)} onDone={() => { setSwap(null); router.refresh(); }} />}
@@ -227,57 +228,4 @@ function SwapDialog({ shift, data, onClose, onDone }: { shift: MyPage["shifts"][
       </div>
     </Modal>
   );
-}
-
-/** Slå Web Push av/på for denne nettleseren/telefonen. */
-function PushToggle() {
-  const [state, setState] = useState<"unsupported" | "off" | "on" | "loading">("loading");
-  const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const next: typeof state =
-        !key || !("serviceWorker" in navigator) || !("PushManager" in window)
-          ? "unsupported"
-          : (await (await navigator.serviceWorker.register("/sw.js")).pushManager.getSubscription())
-            ? "on"
-            : "off";
-      if (alive) setState(next);
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [key]);
-
-  async function toggle() {
-    const reg = await navigator.serviceWorker.register("/sw.js");
-    const existing = await reg.pushManager.getSubscription();
-    if (existing) {
-      await existing.unsubscribe();
-      await savePushSubscription(null, existing.endpoint);
-      setState("off");
-      return toast("Varsler er slått av.");
-    }
-    if ((await Notification.requestPermission()) !== "granted") return toast("Du må tillate varsler i nettleseren.", "error");
-    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key!) });
-    const j = sub.toJSON();
-    const r = await savePushSubscription({ endpoint: j.endpoint!, p256dh: j.keys!.p256dh, auth: j.keys!.auth });
-    toast(r.message ?? "", r.ok ? "ok" : "error");
-    setState("on");
-  }
-
-  if (state === "unsupported") return <p className="text-center text-[12px] text-muted">Push-varsler er ikke satt opp ennå.</p>;
-  return (
-    <Button className="w-full" onClick={toggle} disabled={state === "loading"}>
-      {state === "on" ? <BellOff className="size-4" /> : <Bell className="size-4" />}
-      {state === "on" ? "Slå av varsler på denne enheten" : "Få varsel om ny vaktplan og bytter"}
-    </Button>
-  );
-}
-
-function urlBase64ToUint8Array(base64: string) {
-  const padding = "=".repeat((4 - (base64.length % 4)) % 4);
-  const raw = atob((base64 + padding).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }

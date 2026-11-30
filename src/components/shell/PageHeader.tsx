@@ -3,6 +3,7 @@
 import { Menu } from "lucide-react";
 import { Fragment } from "react";
 import { useShell } from "./ShellProvider";
+import { NotificationBell } from "./NotificationBell";
 import { useI18n } from "@/lib/i18n/client";
 import { Wordmark } from "@/components/ui/Logo";
 
@@ -42,7 +43,10 @@ export function PageHeader({
         </nav>
         {status}
       </div>
-      {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        {actions}
+        <NotificationBell />
+      </div>
     </header>
   );
 }

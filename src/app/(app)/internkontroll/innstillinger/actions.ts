@@ -24,3 +24,15 @@ export async function saveIkRoles(v: IkRoles): Promise<{ ok: boolean; message: s
   revalidatePath("/internkontroll", "layout");
   return { ok: true, message: "Rollene er lagret." };
 }
+
+export async function saveDailyCheckHour(hour: number): Promise<{ ok: boolean; message: string }> {
+  const { current } = await getAccess();
+  if (!current || current.role === "employee") return { ok: false, message: "Bare ledere kan endre dette." };
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return { ok: false, message: "Ugyldig klokkeslett." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("ik_settings").upsert({ location_id: current.id, daily_check_hour: hour }, { onConflict: "location_id" });
+  if (error) return { ok: false, message: "Kunne ikke lagre." };
+  revalidatePath("/internkontroll", "layout");
+  revalidatePath("/varsler");
+  return { ok: true, message: `Daglig sjekk kjører nå kl. ${String(hour).padStart(2, "0")}:00.` };
+}

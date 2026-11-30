@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/logg-inn", "/auth"];
+const PUBLIC_PATHS = ["/logg-inn", "/auth", "/api/varsler/send", "/manifest.webmanifest", "/sw.js"];
 // Sider innloggede brukere sendes bort fra (callback må alltid få kjøre)
 const GUEST_ONLY = ["/logg-inn"];
 

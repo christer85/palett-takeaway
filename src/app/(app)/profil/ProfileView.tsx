@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { IdCard, KeyRound, Loader2, LogOut, MapPin, ShieldCheck } from "lucide-react";
+import { IdCard, KeyRound, Loader2, LogOut, MapPin, ShieldCheck, Smartphone } from "lucide-react";
+import { InstallApp } from "@/components/shell/InstallApp";
 import { ikDateTime } from "@/lib/ik";
 import { formatPhone } from "@/lib/format";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -110,6 +111,13 @@ export function ProfileView(props: {
               <li className="pt-3"><Link href="/min" className="text-sm text-accent hover:underline">Til Min side (vakter, stempling og fravær)</Link></li>
             </ul>
           )}
+        </Card>
+
+        <Card>
+          <CardTitle className="flex items-center gap-2"><Smartphone className="size-4 text-muted" /> App og varsler</CardTitle>
+          <p className="mt-0.5 mb-4 text-sm text-muted">Installer Palett på telefon, iPad eller PC, og velg hvilke varsler du vil ha.</p>
+          <InstallApp />
+          <Link href="/varsler?fane=innstillinger" className="mt-4 inline-block text-sm text-accent hover:underline">Varselinnstillinger og push på denne enheten</Link>
         </Card>
 
         <Card>
