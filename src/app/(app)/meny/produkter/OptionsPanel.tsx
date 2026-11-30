@@ -13,13 +13,14 @@ import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
 import { deleteOptionGroup, saveOptionGroup } from "../actions";
+import { AllergenChips } from "@/components/menu/AllergenChips";
 
 type Draft = {
   id?: string;
   name: string;
   min_select: number;
   max_select: number;
-  options: { id?: string; name: string; price: string; is_default: boolean; is_sold_out: boolean }[];
+  options: { id?: string; name: string; price: string; is_default: boolean; is_sold_out: boolean; allergens: string[] }[];
 };
 
 const toDraft = (g?: MenuOptionGroup): Draft =>
@@ -29,9 +30,9 @@ const toDraft = (g?: MenuOptionGroup): Draft =>
         name: g.name,
         min_select: g.min_select,
         max_select: g.max_select,
-        options: g.options.map((o) => ({ id: o.id, name: o.name, price: oreToInput(o.price_delta_ore), is_default: o.is_default, is_sold_out: o.is_sold_out })),
+        options: g.options.map((o) => ({ id: o.id, name: o.name, price: oreToInput(o.price_delta_ore), is_default: o.is_default, is_sold_out: o.is_sold_out, allergens: o.allergens ?? [] })),
       }
-    : { name: "", min_select: 0, max_select: 1, options: [{ name: "", price: "0", is_default: false, is_sold_out: false }] };
+    : { name: "", min_select: 0, max_select: 1, options: [{ name: "", price: "0", is_default: false, is_sold_out: false, allergens: [] }] };
 
 /** Tilvalg og varianter, f.eks. «Velg protein» (+35 kr), «Størrelse», «Ekstra saus». */
 export function OptionsPanel({ menu, canEdit, onClose }: { menu: Menu; canEdit: boolean; onClose: () => void }) {
@@ -94,7 +95,7 @@ export function OptionsPanel({ menu, canEdit, onClose }: { menu: Menu; canEdit: 
         name: draft!.name,
         min_select: draft!.min_select,
         max_select: draft!.max_select,
-        options: draft!.options.map((o) => ({ id: o.id, name: o.name, price_delta_ore: parseKr(o.price || "0") ?? 0, is_default: o.is_default, is_sold_out: o.is_sold_out })),
+        options: draft!.options.map((o) => ({ id: o.id, name: o.name, price_delta_ore: parseKr(o.price || "0") ?? 0, is_default: o.is_default, is_sold_out: o.is_sold_out, allergens: o.allergens ?? [] })),
       });
       if (!res.ok) return setError(res.message ?? "Kunne ikke lagre.");
       toast(res.message ?? "Lagret.");
@@ -205,11 +206,19 @@ export function OptionsPanel({ menu, canEdit, onClose }: { menu: Menu; canEdit: 
                     Utsolgt
                   </label>
                 </div>
+                <details className="mt-2 pl-1" open={o.allergens.length > 0}>
+                  <summary className="cursor-pointer text-[13px] text-muted hover:text-ink">
+                    Allergener{o.allergens.length > 0 && `: ${o.allergens.length}`}
+                  </summary>
+                  <div className="mt-2">
+                    <AllergenChips value={o.allergens} onChange={(x) => setOpt(i, { allergens: x })} disabled={dis} size="sm" />
+                  </div>
+                </details>
               </li>
             ))}
           </ul>
           {canEdit && (
-            <Button type="button" variant="ghost" className="mt-2" onClick={() => setDraft({ ...draft, options: [...draft.options, { name: "", price: "0", is_default: false, is_sold_out: false }] })}>
+            <Button type="button" variant="ghost" className="mt-2" onClick={() => setDraft({ ...draft, options: [...draft.options, { name: "", price: "0", is_default: false, is_sold_out: false, allergens: [] }] })}>
               <Plus className="size-4" />
               Legg til valg
             </Button>

@@ -2948,6 +2948,7 @@ export type Database = {
       }
       product_options: {
         Row: {
+          allergens: string[]
           created_at: string
           id: string
           is_default: boolean
@@ -2960,6 +2961,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          allergens?: string[]
           created_at?: string
           id?: string
           is_default?: boolean
@@ -2972,6 +2974,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          allergens?: string[]
           created_at?: string
           id?: string
           is_default?: boolean
@@ -3002,6 +3005,8 @@ export type Database = {
       }
       products: {
         Row: {
+          allergens: string[] | null
+          allergens_checked_at: string | null
           allow_delivery: boolean
           allow_pickup: boolean
           available_from: string | null
@@ -3016,7 +3021,10 @@ export type Database = {
           is_sold_out: boolean
           kind: Database["public"]["Enums"]["product_kind"]
           location_id: string
+          may_contain: string[]
           name: string
+          nutrition: Json | null
+          portion_g: number | null
           price_ore: number
           sell_online: boolean
           sell_pos: boolean
@@ -3024,6 +3032,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          allergens?: string[] | null
+          allergens_checked_at?: string | null
           allow_delivery?: boolean
           allow_pickup?: boolean
           available_from?: string | null
@@ -3038,7 +3048,10 @@ export type Database = {
           is_sold_out?: boolean
           kind?: Database["public"]["Enums"]["product_kind"]
           location_id: string
+          may_contain?: string[]
           name: string
+          nutrition?: Json | null
+          portion_g?: number | null
           price_ore?: number
           sell_online?: boolean
           sell_pos?: boolean
@@ -3046,6 +3059,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          allergens?: string[] | null
+          allergens_checked_at?: string | null
           allow_delivery?: boolean
           allow_pickup?: boolean
           available_from?: string | null
@@ -3060,7 +3075,10 @@ export type Database = {
           is_sold_out?: boolean
           kind?: Database["public"]["Enums"]["product_kind"]
           location_id?: string
+          may_contain?: string[]
           name?: string
+          nutrition?: Json | null
+          portion_g?: number | null
           price_ore?: number
           sell_online?: boolean
           sell_pos?: boolean

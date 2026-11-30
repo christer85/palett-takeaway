@@ -2,6 +2,7 @@ import { getPrefs } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { getIkContext, userNames } from "@/lib/data/ik";
 import { IkMatView } from "./IkMatView";
+import { LiveRefresh } from "@/components/ik/LiveRefresh";
 import { addDays, osloDateString } from "@/lib/format";
 import { toUtc } from "@/lib/period";
 
@@ -36,6 +37,8 @@ export default async function IkMatPage({ searchParams }: { searchParams: SP }) 
 
   const tab = sp.fane === "varemottak" || sp.fane === "renhold" ? sp.fane : "temperatur";
   return (
+    <>
+    <LiveRefresh locationId={loc} tables={["ik_temperature_logs"]} />
     <IkMatView
       crumbs={[dict.nav.internkontroll, dict.nav.ikMat]}
       isManager={ctx.isManager}
@@ -49,5 +52,6 @@ export default async function IkMatPage({ searchParams }: { searchParams: SP }) 
       suppliers={[...new Set((suppliers.data ?? []).map((s) => s.supplier))].slice(0, 30)}
       names={names}
     />
+    </>
   );
 }

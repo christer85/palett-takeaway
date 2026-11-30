@@ -181,3 +181,14 @@ export async function archiveSetup(table: "ik_cold_units" | "ik_cleaning_checkli
   refresh();
   return { ok: true, message: "Fjernet. Historikken beholdes i arkivet." };
 }
+
+export async function renewQr(unitId: string): Promise<Result> {
+  const c = await ctx();
+  if (!c?.isManager) return fail("Bare ledere kan lage ny QR-kode.");
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const { error } = await c.supabase.from("ik_cold_units").update({ qr_token: token }).eq("id", unitId).eq("location_id", c.loc);
+  if (error) return fail("Kunne ikke lage ny kode.");
+  refresh();
+  return { ok: true, message: "Ny QR-kode er laget. Skriv ut lappen på nytt." };
+}

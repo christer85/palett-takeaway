@@ -15,6 +15,9 @@ import { inputClass } from "@/components/forms/Field";
 import { TimeSelect } from "@/components/forms/TimeSelect";
 import { useShell } from "@/components/shell/ShellProvider";
 import { deleteProduct, saveProduct } from "../actions";
+import { AllergenChips } from "@/components/menu/AllergenChips";
+import { NUTRIENTS, type Nutrition } from "@/lib/allergens";
+import { ikDate } from "@/lib/ik";
 
 const TYPES = ["image/png", "image/jpeg", "image/webp"];
 
@@ -80,7 +83,14 @@ export function ProductPanel({
     is_sold_out: product?.is_sold_out ?? false,
     is_active: product?.is_active ?? true,
     option_group_ids: product ? menu.productOptionGroups.filter((l) => l.product_id === product.id).map((l) => l.option_group_id) : [],
+    allergens: (product?.allergens ?? null) as string[] | null,
+    may_contain: product?.may_contain ?? [],
+    portion: product?.portion_g ? String(product.portion_g) : "",
+    nutrition: Object.fromEntries(
+      NUTRIENTS.map((n) => [n.key, (product?.nutrition as Nutrition | null)?.[n.key]?.toString().replace(".", ",") ?? ""]),
+    ) as Record<string, string>,
   }));
+  const [showNutrition, setShowNutrition] = useState(() => !!product?.nutrition);
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((s) => ({ ...s, [k]: val }));
   const dis = !canEdit || pending;
   const priceOre = parseKr(v.price);
@@ -103,6 +113,16 @@ export function ProductPanel({
     setError(null);
     if (!v.name.trim()) return setError("Produktet må ha et navn.");
     if (priceOre === null) return setError("Skriv inn en gyldig pris, f.eks. 149 eller 149,50.");
+    const nutrition: Nutrition = {};
+    for (const n of NUTRIENTS) {
+      const raw = v.nutrition[n.key]?.trim().replace(",", ".");
+      if (!raw) continue;
+      const num = Number(raw);
+      if (!Number.isFinite(num) || num < 0) return setError(`Ugyldig verdi for ${n.label.replace(/^– /, "")}.`);
+      nutrition[n.key] = num;
+    }
+    const portion = v.portion.trim() ? Number(v.portion.trim()) : null;
+    if (portion !== null && (!Number.isInteger(portion) || portion <= 0)) return setError("Porsjonsvekt må være et helt antall gram.");
     start(async () => {
       const res = await saveProduct({
         id: product?.id,
@@ -121,6 +141,10 @@ export function ProductPanel({
         is_sold_out: v.is_sold_out,
         is_active: v.is_active,
         option_group_ids: v.option_group_ids,
+        allergens: v.allergens,
+        may_contain: v.may_contain,
+        nutrition: Object.keys(nutrition).length ? nutrition : null,
+        portion_g: portion,
       });
       if (!res.ok) return setError(res.message ?? "Kunne ikke lagre.");
       toast(res.message ?? "Lagret.");
@@ -308,6 +332,83 @@ export function ProductPanel({
                 );
               })}
             </ul>
+          )}
+        </fieldset>
+
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium text-ink">Allergener</legend>
+          <div className="space-y-3 rounded-2xl border border-line p-4">
+            <div className="flex flex-wrap gap-2">
+              <Chip checked={v.allergens === null} onChange={() => set("allergens", null)} disabled={dis}>Ikke registrert</Chip>
+              <Chip checked={v.allergens !== null && v.allergens.length === 0} onChange={() => setV((s) => ({ ...s, allergens: [], may_contain: s.may_contain }))} disabled={dis}>Ingen allergener</Chip>
+              <Chip checked={v.allergens !== null && v.allergens.length > 0} onChange={() => set("allergens", v.allergens?.length ? v.allergens : [])} disabled={dis}>Inneholder allergener</Chip>
+            </div>
+            {v.allergens !== null && (
+              <>
+                <div>
+                  <p className="mb-1.5 text-[13px] font-medium text-ink">Inneholder</p>
+                  <AllergenChips value={v.allergens} onChange={(x) => setV((s) => ({ ...s, allergens: x, may_contain: s.may_contain.filter((m) => !x.includes(m)) }))} disabled={dis} />
+                </div>
+                <div>
+                  <p className="mb-1.5 text-[13px] font-medium text-ink">Kan inneholde spor av</p>
+                  <AllergenChips value={v.may_contain} onChange={(x) => set("may_contain", x)} disabled={dis} tone="warn" exclude={v.allergens} size="sm" />
+                </div>
+              </>
+            )}
+            <p className="text-[12px] text-muted">
+              {v.allergens === null
+                ? "Produktet vises som «ikke registrert» i allergenoversikten."
+                : product?.allergens_checked_at
+                  ? `Sist kontrollert ${ikDate(product.allergens_checked_at)}. Endringer lagres med dagens dato.`
+                  : "Lagres med dagens dato som kontrolldato."}
+              {" "}Allergener i tilvalg registreres på hvert valg under «Tilvalg og varianter».
+            </p>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <div className="mb-1.5 flex items-center justify-between">
+            <legend className="text-sm font-medium text-ink">Næringsinnhold</legend>
+            {!showNutrition && (
+              <button type="button" className="text-[13px] font-medium text-accent hover:underline disabled:opacity-50" onClick={() => setShowNutrition(true)} disabled={dis}>
+                Legg til
+              </button>
+            )}
+          </div>
+          {showNutrition ? (
+            <div className="rounded-2xl border border-line p-4">
+              <p className="mb-3 text-[12px] text-muted">Frivillig. Oppgi verdier per 100 g. Med porsjonsvekt regnes også verdi per porsjon ut.</p>
+              <div className="mb-3 flex items-center gap-3">
+                <label htmlFor="portion" className="w-40 text-sm text-ink">Porsjonsvekt</label>
+                <div className="relative w-28">
+                  <input id="portion" inputMode="numeric" className={cn(inputClass, "pr-8 tabular")} value={v.portion} onChange={(e) => set("portion", e.target.value.replace(/[^0-9]/g, ""))} disabled={dis} placeholder="—" />
+                  <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted">g</span>
+                </div>
+              </div>
+              <div className="divide-y divide-line">
+                {NUTRIENTS.map((n) => (
+                  <div key={n.key} className="flex items-center gap-3 py-1.5">
+                    <label htmlFor={`n-${n.key}`} className={cn("w-40 text-sm", n.label.startsWith("–") ? "pl-3 text-muted" : "text-ink")}>
+                      {n.label}
+                    </label>
+                    <div className="relative w-28">
+                      <input
+                        id={`n-${n.key}`}
+                        inputMode="decimal"
+                        className={cn(inputClass, "h-9 pr-11 tabular")}
+                        value={v.nutrition[n.key]}
+                        onChange={(e) => set("nutrition", { ...v.nutrition, [n.key]: e.target.value })}
+                        disabled={dis}
+                        placeholder="—"
+                      />
+                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[12px] text-muted">{n.unit}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-muted">Ikke registrert. Næringsdeklarasjon er frivillig for mat som selges uemballert.</p>
           )}
         </fieldset>
 

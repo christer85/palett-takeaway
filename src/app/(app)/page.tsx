@@ -9,6 +9,7 @@ import { SetupCard } from "@/components/home/SetupCard";
 import { KeyFigures } from "@/components/home/KeyFigures";
 import { HoursCard } from "@/components/home/HoursCard";
 import { IkSummary } from "@/components/ik/IkSummary";
+import { LiveRefresh } from "@/components/ik/LiveRefresh";
 import { getIkDashboard } from "@/lib/data/ik";
 import { CardTitle } from "@/components/ui/Card";
 
@@ -41,7 +42,7 @@ export default async function HomePage() {
 
         {ik && (
           <section className="space-y-3">
-            <CardTitle>{dict.nav.internkontroll}</CardTitle>
+            <div className="flex items-center gap-3"><CardTitle>{dict.nav.internkontroll}</CardTitle><LiveRefresh locationId={current!.id} showBadge /></div>
             <IkSummary data={ik} isManager={current!.role !== "employee"} compact />
           </section>
         )}

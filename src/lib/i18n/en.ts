@@ -47,6 +47,8 @@ export const en: Dict = {
     arshjul: "Annual plan",
     kompetanse: "Competence",
     arkiv: "Archive",
+    tilsyn: "Inspection mode",
+    allergener: "Allergens",
     ikInnstillinger: "Settings",
   },
   shell: {

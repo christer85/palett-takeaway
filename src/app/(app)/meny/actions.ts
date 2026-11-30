@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
+import { ALLERGENS, NUTRIENTS, type Nutrition } from "@/lib/allergens";
 
 export type Result = { ok: boolean; message?: string; id?: string };
 
@@ -10,6 +11,7 @@ const fail = (message: string): Result => ({ ok: false, message });
 const done = (message?: string, id?: string): Result => {
   revalidatePath("/meny", "layout");
   revalidatePath("/");
+  revalidatePath("/internkontroll", "layout");
   return { ok: true, message, id };
 };
 
@@ -45,7 +47,26 @@ export type ProductInput = {
   is_sold_out: boolean;
   is_active: boolean;
   option_group_ids: string[];
+  /** null = ikke registrert, [] = ingen allergener */
+  allergens: string[] | null;
+  may_contain: string[];
+  nutrition: Nutrition | null;
+  portion_g: number | null;
 };
+
+const ALLERGEN_CODES = new Set<string>(ALLERGENS.map((a) => a.code));
+const NUTRIENT_KEYS = new Set<string>(NUTRIENTS.map((n) => n.key));
+
+function cleanNutrition(n: Nutrition | null): Nutrition | null {
+  if (!n) return null;
+  const out: Nutrition = {};
+  for (const [k, val] of Object.entries(n)) {
+    if (!NUTRIENT_KEYS.has(k) || val === null || val === undefined) continue;
+    if (typeof val !== "number" || !Number.isFinite(val) || val < 0 || val > 10000) continue;
+    out[k as keyof Nutrition] = Math.round(val * 10) / 10;
+  }
+  return Object.keys(out).length ? out : null;
+}
 
 export async function saveProduct(input: ProductInput): Promise<Result> {
   const ctx = await editor();
@@ -58,6 +79,11 @@ export async function saveProduct(input: ProductInput): Promise<Result> {
   const from = clean(input.available_from);
   const to = clean(input.available_to);
   if ((from && !TIME.test(from)) || (to && !TIME.test(to)) || (!!from !== !!to)) return fail("Fyll inn både fra og til, eller velg alle tider.");
+  if (input.allergens && input.allergens.some((a) => !ALLERGEN_CODES.has(a))) return fail("Ukjent allergen.");
+  if (input.may_contain.some((a) => !ALLERGEN_CODES.has(a))) return fail("Ukjent allergen.");
+  if (input.portion_g !== null && (!Number.isInteger(input.portion_g) || input.portion_g <= 0 || input.portion_g > 5000)) return fail("Ugyldig porsjonsvekt.");
+  const allergens = input.allergens ? [...new Set(input.allergens)] : null;
+  const mayContain = [...new Set(input.may_contain)].filter((a) => !allergens?.includes(a));
 
   const row = {
     location_id: ctx.locationId,
@@ -76,11 +102,22 @@ export async function saveProduct(input: ProductInput): Promise<Result> {
     available_to: to,
     is_sold_out: input.is_sold_out,
     is_active: input.is_active,
+    allergens,
+    may_contain: mayContain,
+    nutrition: cleanNutrition(input.nutrition),
+    portion_g: input.portion_g,
   };
 
   let id = input.id;
+  const sameSet = (a: string[] | null, b: string[] | null) => (a === null || b === null ? a === b : a.length === b.length && a.every((x) => b.includes(x)));
+  let checkedAt: string | null | undefined = allergens ? new Date().toISOString() : null;
   if (id) {
-    const { error } = await ctx.supabase.from("products").update(row).eq("id", id).eq("location_id", ctx.locationId);
+    const { data: prev } = await ctx.supabase.from("products").select("allergens, may_contain").eq("id", id).maybeSingle();
+    if (prev && sameSet(prev.allergens, allergens) && sameSet(prev.may_contain, mayContain)) checkedAt = undefined;
+  }
+  const rowWithCheck = checkedAt === undefined ? row : { ...row, allergens_checked_at: checkedAt };
+  if (id) {
+    const { error } = await ctx.supabase.from("products").update(rowWithCheck).eq("id", id).eq("location_id", ctx.locationId);
     if (error) return fail("Kunne ikke lagre produktet.");
   } else {
     const { data: last } = await ctx.supabase
@@ -92,7 +129,7 @@ export async function saveProduct(input: ProductInput): Promise<Result> {
       .maybeSingle();
     const { data, error } = await ctx.supabase
       .from("products")
-      .insert({ ...row, sort_order: (last?.sort_order ?? 0) + 1 })
+      .insert({ ...rowWithCheck, sort_order: (last?.sort_order ?? 0) + 1 })
       .select("id")
       .single();
     if (error) return fail("Kunne ikke opprette produktet.");
@@ -215,7 +252,7 @@ export type OptionGroupInput = {
   name: string;
   min_select: number;
   max_select: number;
-  options: { id?: string; name: string; price_delta_ore: number; is_default: boolean; is_sold_out: boolean }[];
+  options: { id?: string; name: string; price_delta_ore: number; is_default: boolean; is_sold_out: boolean; allergens: string[] }[];
 };
 
 export async function saveOptionGroup(input: OptionGroupInput): Promise<Result> {
@@ -246,7 +283,7 @@ export async function saveOptionGroup(input: OptionGroupInput): Promise<Result> 
   await del;
 
   for (const [i, o] of options.entries()) {
-    const row = { name: o.name, price_delta_ore: o.price_delta_ore, is_default: o.is_default, is_sold_out: o.is_sold_out, sort_order: i + 1 };
+    const row = { name: o.name, price_delta_ore: o.price_delta_ore, is_default: o.is_default, is_sold_out: o.is_sold_out, allergens: [...new Set(o.allergens)].filter((a) => ALLERGEN_CODES.has(a)), sort_order: i + 1 };
     const { error } = o.id
       ? await ctx.supabase.from("product_options").update(row).eq("id", o.id)
       : await ctx.supabase.from("product_options").insert({ ...row, option_group_id: id!, location_id: ctx.locationId });

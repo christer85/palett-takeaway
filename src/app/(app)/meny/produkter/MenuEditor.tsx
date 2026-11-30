@@ -32,12 +32,13 @@ function matches(p: MenuProduct, q: string, f: Filters) {
   return true;
 }
 
-export function MenuEditor({ menu, canEdit, crumbs }: { menu: Menu; canEdit: boolean; crumbs: string[] }) {
+export function MenuEditor({ menu, canEdit, crumbs, initialProductId }: { menu: Menu; canEdit: boolean; crumbs: string[]; initialProductId?: string }) {
   const router = useRouter();
-  const [activeId, setActiveId] = useState(menu.categories[0]?.id ?? null);
+  const initial = initialProductId ? (menu.products.find((p) => p.id === initialProductId) ?? null) : null;
+  const [activeId, setActiveId] = useState(initial?.category_id ?? menu.categories[0]?.id ?? null);
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Filters>({ delivery: "all", online: "all", time: "all" });
-  const [editing, setEditing] = useState<MenuProduct | "new" | null>(null);
+  const [editing, setEditing] = useState<MenuProduct | "new" | null>(initial);
   const [categoryDialog, setCategoryDialog] = useState<{ id?: string; name: string; is_visible: boolean } | null>(null);
   const [headingDialog, setHeadingDialog] = useState<{ id?: string; name: string } | null>(null);
   const [panel, setPanel] = useState<"options" | "soldout" | "import" | null>(null);

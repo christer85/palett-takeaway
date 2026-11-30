@@ -20,7 +20,7 @@ export function PageHeader({
   const { dict } = useI18n();
 
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line px-4 py-3.5 sm:px-6 lg:px-8">
+    <header data-print-hide className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line px-4 py-3.5 sm:px-6 lg:px-8">
       <div className="flex min-w-0 items-center gap-3">
         <button
           onClick={() => setDrawerOpen(true)}

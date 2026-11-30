@@ -45,6 +45,8 @@ export const nb = {
     arshjul: "Årshjul",
     kompetanse: "Kompetanse",
     arkiv: "Arkiv",
+    tilsyn: "Tilsynsmodus",
+    allergener: "Allergener",
     ikInnstillinger: "Innstillinger",
   },
   shell: {

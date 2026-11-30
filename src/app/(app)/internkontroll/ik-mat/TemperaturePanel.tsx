@@ -3,11 +3,11 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, Clock, Loader2, Pencil, Plus, Settings2, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Loader2, Pencil, Plus, QrCode, Settings2, Trash2 } from "lucide-react";
 import { ikDate } from "@/lib/ik";
 import { osloDateString } from "@/lib/format";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { Card, CardTitle } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Modal } from "@/components/ui/Modal";
@@ -45,7 +45,12 @@ export function TemperaturePanel({ isManager, units, logs, names, openUnit }: { 
         <p className="text-sm text-muted">
           {active.length === 0 ? "Ingen enheter satt opp." : done === active.length ? "Alle enheter er målt i dag." : `${done} av ${active.length} enheter er målt i dag.`}
         </p>
-        {isManager && <Button className="ml-auto" onClick={() => setSetup(true)}><Settings2 className="size-4" /> Enheter</Button>}
+        {isManager && (
+          <div className="ml-auto flex gap-2">
+            <Link href="/internkontroll/ik-mat/qr" className={buttonClass("secondary")}><QrCode className="size-4" /> QR-koder</Link>
+            <Button onClick={() => setSetup(true)}><Settings2 className="size-4" /> Enheter</Button>
+          </div>
+        )}
       </div>
 
       {active.length === 0 ? (
@@ -199,7 +204,7 @@ function UnitsSheet({ units, onClose }: { units: Unit[]; onClose: () => void }) 
             ))}
           </ul>
           <Button onClick={() => setEdit("new")}><Plus className="size-4" /> Ny enhet</Button>
-          <p className="text-[12px] text-muted">Tips: Lenken <code>/internkontroll/ik-mat?enhet=…</code> åpner registreringen for én enhet direkte. Den kan brukes til QR-kode på døra senere.</p>
+          <Link href="/internkontroll/ik-mat/qr" className="inline-flex items-center gap-1.5 text-[13px] text-accent hover:underline"><QrCode className="size-4" /> Skriv ut QR-koder til dørene</Link>
         </div>
       )}
     </Sheet>

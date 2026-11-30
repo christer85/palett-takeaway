@@ -5,9 +5,10 @@ import { MenuEditor } from "./MenuEditor";
 
 export const metadata = { title: "Produkter" };
 
-export default async function ProductsPage() {
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ produkt?: string }> }) {
+  const { produkt } = await searchParams;
   const { dict } = await getPrefs();
   const { current } = await getAccess();
   const menu = await getMenu(current!.id);
-  return <MenuEditor menu={menu} canEdit={current!.role !== "employee"} crumbs={[dict.nav.meny, dict.nav.produkter]} />;
+  return <MenuEditor menu={menu} canEdit={current!.role !== "employee"} crumbs={[dict.nav.meny, dict.nav.produkter]} initialProductId={produkt} />;
 }

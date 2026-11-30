@@ -36,7 +36,9 @@ export async function updateSession(request: NextRequest) {
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/logg-inn";
-    url.search = path !== "/" ? `?neste=${encodeURIComponent(path)}` : "";
+    // Ta med spørreparametre (f.eks. ?enhet= fra QR-kode) så brukeren lander riktig etter innlogging
+    const target = path + request.nextUrl.search;
+    url.search = target !== "/" ? `?neste=${encodeURIComponent(target)}` : "";
     return copyCookies(response, NextResponse.redirect(url));
   }
 
