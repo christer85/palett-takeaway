@@ -5076,6 +5076,28 @@ export type Database = {
         }
         Returns: Json
       }
+      stock_suggestions: {
+        Args: {
+          p_cover_days?: number
+          p_days?: number
+          p_location: string
+          p_method?: string
+        }
+        Returns: {
+          avg_daily_use: number
+          item_id: string
+          max_qty: number
+          min_qty: number
+          need_qty: number
+          on_hand: number
+          on_order: number
+          order_unit_factor: number
+          reorder_point: number
+          suggested_units: number
+          supplier_id: string
+          target_qty: number
+        }[]
+      }
     }
     Enums: {
       absence_kind: "vacation" | "sick" | "child_sick" | "leave" | "other"

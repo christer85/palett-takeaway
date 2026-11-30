@@ -191,9 +191,9 @@ export const NAV: NavGroup[] = [
       leaf("bestillinger", "/lager/bestillinger", ShoppingCart, 12,
         { nb: "Bestillinger kommer i L-3", en: "Purchase orders coming in L-3" },
         { nb: "Bestillinger hos leverandører, sending og varemottak.", en: "Purchase orders, sending and receiving." }),
-      leaf("bestillingsforslag", "/lager/forslag", Lightbulb, 12,
-        { nb: "Bestillingsforslag kommer i L-4", en: "Order suggestions coming in L-4" },
-        { nb: "Forslag ut fra beholdning, min/maks og bestilte varer.", en: "Suggestions from stock, min/max and open orders." }),
+      { ...leaf("bestillingsforslag", "/lager/forslag", Lightbulb, 12,
+        { nb: "Ingen forslag", en: "No suggestions" },
+        { nb: "Forslag ut fra beholdning, min/maks og bestilte varer.", en: "Suggestions from stock, min/max and open orders." }), managerOnly: true },
     ],
   },
   {

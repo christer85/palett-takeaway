@@ -773,3 +773,19 @@ export async function receivePurchaseOrder(input: ReceiveInput): Promise<Result 
 }
 
 const formatNum = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
+
+/** Lag bestillinger (utkast) fra bestillingsforslaget, én per leverandør. */
+export async function createOrdersFromSuggestion(groups: { supplier_id: string; expected_date: string | null; lines: { item_id: string; qty: number }[] }[]): Promise<Result & { created?: { id: string; supplier_id: string }[] }> {
+  const ctx = await manager();
+  if (!ctx) return fail("Bare ledere kan lage bestillinger.");
+  const created: { id: string; supplier_id: string }[] = [];
+  for (const g of groups) {
+    const lines = g.lines.filter((l) => l.qty > 0);
+    if (!lines.length) continue;
+    const r = await createPurchaseOrder(g.supplier_id, lines, g.expected_date);
+    if (!r.ok) return { ...r, message: `${r.message} ${created.length ? `${created.length} bestilling(er) ble laget før feilen.` : ""}`.trim(), created };
+    created.push({ id: r.id!, supplier_id: g.supplier_id });
+  }
+  if (!created.length) return fail("Ingen linjer med antall større enn 0.");
+  return { ...done(created.length === 1 ? "Bestillingen er laget som utkast." : `${created.length} bestillinger er laget som utkast.`), created };
+}

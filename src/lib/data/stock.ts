@@ -207,3 +207,50 @@ export async function getPurchaseOrder(ctx: StockContext, id: string) {
   };
 }
 export type PurchaseOrderDetail = NonNullable<Awaited<ReturnType<typeof getPurchaseOrder>>>;
+
+// Bestillingsforslag ---------------------------------------------------------------------------------
+
+export type SuggestionMethod = "minmax" | "forbruk";
+
+/** Forslag per vare fra databasefunksjonen stock_suggestions, med vare- og leverandørinfo. */
+export async function getSuggestions(ctx: StockContext, method: SuggestionMethod = "minmax") {
+  const supabase = await createClient();
+  const [catalog, sugg, drafts] = await Promise.all([
+    getCatalog(ctx),
+    supabase.rpc("stock_suggestions", { p_location: ctx.locationId, p_method: method }),
+    supabase.from("purchase_orders").select("id, number, supplier_id").eq("location_id", ctx.locationId).eq("status", "utkast"),
+  ]);
+  if (sugg.error) throw new Error(`Kunne ikke lage forslag: ${sugg.error.message}`);
+  const items = new Map(catalog.items.map((i) => [i.id, i]));
+  const rows = (sugg.data ?? []).map((s) => {
+    const it = items.get(s.item_id)!;
+    return {
+      item_id: s.item_id,
+      supplier_id: s.supplier_id,
+      name: it.name,
+      article_no: it.article_no,
+      supplier_article_no: it.supplier_article_no,
+      base_unit: it.base_unit,
+      order_unit_name: it.order_unit_name,
+      order_unit_factor: Number(s.order_unit_factor),
+      price_ore: it.price_ore,
+      on_hand: Number(s.on_hand),
+      on_order: Number(s.on_order),
+      min_qty: s.min_qty === null ? null : Number(s.min_qty),
+      max_qty: s.max_qty === null ? null : Number(s.max_qty),
+      avg_daily_use: Number(s.avg_daily_use),
+      target_qty: Number(s.target_qty),
+      need_qty: Number(s.need_qty),
+      suggested_units: Number(s.suggested_units),
+    };
+  });
+  return {
+    rows,
+    suppliers: catalog.suppliers,
+    drafts: drafts.data ?? [],
+    /** Varer med min/maks men uten leverandør kan ikke bestilles fra forslaget */
+    itemsWithoutSupplier: rows.filter((r) => !r.supplier_id).length,
+  };
+}
+export type Suggestions = Awaited<ReturnType<typeof getSuggestions>>;
+export type SuggestionRow = Suggestions["rows"][number];
