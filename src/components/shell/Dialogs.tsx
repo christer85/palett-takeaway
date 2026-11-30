@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import { ArrowUp, Sparkles } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -10,7 +12,10 @@ import { t } from "@/lib/i18n";
 import { useShell } from "./ShellProvider";
 
 export function Dialogs() {
-  const { askOpen, setAskOpen, feedbackOpen, setFeedbackOpen } = useShell();
+  const { askOpen, setAskOpen, feedbackOpen, setFeedbackOpen, location } = useShell();
+  const pathname = usePathname();
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState(false);
   const { dict } = useI18n();
   const [text, setText] = useState("");
   const [sent, setSent] = useState(false);
@@ -51,10 +56,17 @@ export function Dialogs() {
           <p className="text-sm text-ink">{dict.feedback.thanks}</p>
         ) : (
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              // Lagres i databasen når datamodellen er på plass (fase 2).
-              setSent(true);
+              setSending(true);
+              setError(false);
+              const { data: claims } = await createClient().auth.getClaims();
+              const { error } = await createClient()
+                .from("feedback")
+                .insert({ message: text.trim(), location_id: location.id, page: pathname, user_id: claims?.claims.sub });
+              setSending(false);
+              if (error) setError(true);
+              else setSent(true);
             }}
           >
             <p className="mb-3 text-sm text-muted">{dict.feedback.intro}</p>
@@ -65,11 +77,16 @@ export function Dialogs() {
               placeholder={dict.feedback.placeholder}
               className="w-full resize-none rounded-2xl border border-line bg-card p-3.5 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-ring"
             />
+            {error && (
+              <p role="alert" className="mt-2 text-sm text-crit-fg">
+                {dict.feedback.error}
+              </p>
+            )}
             <div className="mt-4 flex justify-end gap-2">
               <Button type="button" onClick={() => setFeedbackOpen(false)}>
                 {dict.feedback.cancel}
               </Button>
-              <Button type="submit" variant="primary" disabled={!text.trim()}>
+              <Button type="submit" variant="primary" disabled={!text.trim() || sending}>
                 {dict.feedback.send}
               </Button>
             </div>

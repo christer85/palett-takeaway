@@ -1,0 +1,114 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { getAccess } from "@/lib/locations";
+
+type Result = { ok: boolean; message?: string };
+async function ctx(adminOnly = false) {
+  const { current } = await getAccess();
+  if (!current || current.role === "employee" || (adminOnly && current.role !== "full")) return null;
+  return { loc: current.id, supabase: await createClient() };
+}
+const done = (message: string): Result => {
+  revalidatePath("/vaktplan", "layout");
+  revalidatePath("/min", "layout");
+  return { ok: true, message };
+};
+const no = { ok: false, message: "Ingen tilgang." };
+
+// Fravær (registrert av leder, godkjent med en gang) -------------------------------------
+export async function addAbsence(v: { employee_id: string; kind: "vacation" | "sick" | "child_sick" | "leave" | "other"; from: string; to: string; note: string }): Promise<Result> {
+  const c = await ctx();
+  if (!c) return no;
+  if (v.to < v.from) return { ok: false, message: "Til-dato må være etter fra-dato." };
+  const days = Math.round((Date.parse(v.to) - Date.parse(v.from)) / 86400000) + 1;
+  const { error } = await c.supabase.from("absences").insert({ location_id: c.loc, employee_id: v.employee_id, kind: v.kind, starts_on: v.from, ends_on: v.to, days, note: v.note || null, status: "approved" });
+  return error ? { ok: false, message: "Kunne ikke registrere fraværet." } : done("Fraværet er registrert.");
+}
+export async function setAbsenceStatus(id: string, status: "approved" | "rejected"): Promise<Result> {
+  const c = await ctx();
+  if (!c) return no;
+  const { data: a, error } = await c.supabase.from("absences").update({ status }).eq("id", id).select("employee_id, starts_on, ends_on").single();
+  if (error) return { ok: false, message: "Kunne ikke lagre." };
+  await c.supabase.from("requests").update({ status }).eq("employee_id", a.employee_id).eq("kind", "time_off").eq("starts_on", a.starts_on).eq("ends_on", a.ends_on).eq("status", "pending");
+  return done(status === "approved" ? "Godkjent." : "Avslått.");
+}
+export async function deleteAbsence(id: string): Promise<Result> {
+  const c = await ctx();
+  if (!c) return no;
+  const { error } = await c.supabase.from("absences").delete().eq("id", id);
+  return error ? { ok: false, message: "Kunne ikke slette." } : done("Fraværet er slettet.");
+}
+
+// Nyheter --------------------------------------------------------------------------
+export async function saveNews(v: { id?: string; title: string; body: string; department_id: string | null; is_pinned: boolean }): Promise<Result> {
+  const c = await ctx();
+  if (!c) return no;
+  if (!v.title.trim() || !v.body.trim()) return { ok: false, message: "Fyll inn tittel og tekst." };
+  const row = { title: v.title.trim(), body: v.body.trim(), department_id: v.department_id, is_pinned: v.is_pinned };
+  const { error } = v.id ? await c.supabase.from("news_posts").update(row).eq("id", v.id) : await c.supabase.from("news_posts").insert({ ...row, location_id: c.loc });
+  if (error) return { ok: false, message: "Kunne ikke lagre." };
+  if (!v.id) {
+    // Varsle de som er berørt
+    let q = c.supabase.from("employees").select("id").eq("location_id", c.loc).eq("is_active", true);
+    if (v.department_id) {
+      const { data: ids } = await c.supabase.from("employee_departments").select("employee_id").eq("department_id", v.department_id);
+      q = q.in("id", (ids ?? []).map((x) => x.employee_id));
+    }
+    const { data: emps } = await q;
+    const { notifyEmployees } = await import("@/lib/push");
+    await notifyEmployees((emps ?? []).map((e) => e.id), { title: row.title, body: row.body.slice(0, 120), url: "/min" });
+  }
+  return done(v.id ? "Nyheten er oppdatert." : "Nyheten er publisert.");
+}
+export async function deleteNews(id: string): Promise<Result> {
+  const c = await ctx();
+  if (!c) return no;
+  const { error } = await c.supabase.from("news_posts").delete().eq("id", id);
+  return error ? { ok: false, message: "Kunne ikke slette." } : done("Nyheten er slettet.");
+}
+
+// Innstillinger ----------------------------------------------------------------------
+export async function saveStaffSettings(v: Record<string, number | string>): Promise<Result> {
+  const c = await ctx(true);
+  if (!c) return { ok: false, message: "Bare Full tilgang kan endre innstillingene." };
+  const allowed = ["weekly_labor_budget_ore", "labor_pct_target_bp", "tip_distribution", "punch_rounding_minutes", "break_threshold_minutes", "auto_break_minutes", "max_daily_minutes", "max_weekly_minutes", "min_daily_rest_minutes", "min_weekly_rest_minutes"];
+  const patch = Object.fromEntries(Object.entries(v).filter(([k]) => allowed.includes(k)));
+  for (const [k, val] of Object.entries(patch)) if (k !== "tip_distribution" && (!Number.isFinite(val) || Number(val) < 0)) return { ok: false, message: "Ugyldig verdi." };
+  const { error } = await c.supabase.from("settings").update(patch as never).eq("location_id", c.loc);
+  return error ? { ok: false, message: "Kunne ikke lagre." } : done("Innstillingene er lagret.");
+}
+
+type Table = "departments" | "employee_groups" | "staff_roles" | "wage_types" | "contract_templates";
+const TABLES: Table[] = ["departments", "employee_groups", "staff_roles", "wage_types", "contract_templates"];
+
+/** Generisk lagring for oppslagstabellene under Innstillinger (bare Full tilgang). */
+export async function saveRow(table: Table, row: Record<string, unknown>): Promise<Result> {
+  const c = await ctx(true);
+  if (!c || !TABLES.includes(table)) return { ok: false, message: "Bare Full tilgang kan endre dette." };
+  const { id, ...rest } = row;
+  if (typeof rest.name === "string" && !rest.name.trim()) return { ok: false, message: "Navn mangler." };
+  const { error } = id
+    ? await c.supabase.from(table).update(rest as never).eq("id", id as string)
+    : await c.supabase.from(table).insert({ ...rest, location_id: c.loc } as never);
+  if (error) return { ok: false, message: error.code === "23505" ? "Navnet er allerede i bruk." : "Kunne ikke lagre." };
+  return done("Lagret.");
+}
+export async function deleteRow(table: Table, id: string): Promise<Result> {
+  const c = await ctx(true);
+  if (!c || !TABLES.includes(table)) return no;
+  const { error } = await c.supabase.from(table).delete().eq("id", id);
+  return error ? { ok: false, message: "Kan ikke slettes (er i bruk)." } : done("Slettet.");
+}
+
+export async function setDepartmentLeaders(departmentId: string, userIds: string[]): Promise<Result> {
+  const c = await ctx(true);
+  if (!c) return no;
+  await c.supabase.from("department_leaders").delete().eq("department_id", departmentId);
+  if (userIds.length) {
+    const { error } = await c.supabase.from("department_leaders").insert(userIds.map((u) => ({ department_id: departmentId, user_id: u, location_id: c.loc })));
+    if (error) return { ok: false, message: "Kunne ikke lagre ledere." };
+  }
+  return done("Ledere er lagret.");
+}

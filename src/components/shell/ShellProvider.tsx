@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { COOKIE, setClientCookie, type Lang, type Theme } from "@/lib/cookies";
-import { LOCATIONS, type Location } from "@/lib/locations";
+import type { AccessRole, Location } from "@/lib/locations";
 
 type ShellState = {
   theme: Theme;
@@ -21,7 +21,7 @@ type ShellState = {
   locations: Location[];
   location: Location;
   setLocation: (id: string) => void;
-  user: { phone: string; access: "full" | "leader" | "employee" };
+  user: { phone: string; email: string; access: AccessRole };
 };
 
 const ShellContext = createContext<ShellState | null>(null);
@@ -30,6 +30,7 @@ export function ShellProvider({
   initialTheme,
   initialLang,
   initialCollapsed,
+  locations,
   initialLocationId,
   user,
   children,
@@ -37,8 +38,9 @@ export function ShellProvider({
   initialTheme: Theme;
   initialLang: Lang;
   initialCollapsed: boolean;
-  initialLocationId: string | null;
-  user: ShellState["user"];
+  locations: Location[];
+  initialLocationId: string;
+  user: { phone: string; email: string };
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -48,9 +50,7 @@ export function ShellProvider({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [locationId, setLocationId] = useState(
-    LOCATIONS.find((l) => l.id === initialLocationId)?.id ?? LOCATIONS[0].id,
-  );
+  const [locationId, setLocationId] = useState(initialLocationId);
 
   const setTheme = useCallback((t: Theme) => {
     setThemeState(t);
@@ -97,7 +97,7 @@ export function ShellProvider({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const location = LOCATIONS.find((l) => l.id === locationId) ?? LOCATIONS[0];
+  const location = locations.find((l) => l.id === locationId) ?? locations[0];
 
   return (
     <ShellContext.Provider
@@ -114,10 +114,11 @@ export function ShellProvider({
         setAskOpen,
         feedbackOpen,
         setFeedbackOpen,
-        locations: LOCATIONS,
+        locations,
         location,
         setLocation,
-        user,
+        // Tilgangsnivået gjelder valgt sted
+        user: { phone: user.phone, email: user.email, access: location.role },
       }}
     >
       {children}

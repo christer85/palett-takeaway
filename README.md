@@ -23,9 +23,23 @@ Logg inn med testnummeret `999 99 999` og koden `123456` (satt opp under Auth �
 
 Sted, tema, språk og sammenfoldet meny lagres i informasjonskapsler (`palett_*`).
 
+## Database
+
+Migrasjoner ligger i `supabase/migrations/` og er allerede kjørt mot Supabase-prosjektet `palett-backoffice`.
+Testdata: `supabase/seed.sql` (kan kjøres på nytt – sletter og lager stedet «palett» på nytt, med datoer rundt dagens dato).
+TypeScript-typer: `src/lib/supabase/database.types.ts` (genereres fra databasen).
+
+Tilgang styres i `user_access` per sted og telefonnummer:
+
+| Rolle | Kan |
+|---|---|
+| Full tilgang (`full`) | Alt på stedet, inkl. gi andre tilgang |
+| Leder (`leader`) | Alt på stedet unntatt tilgangsstyring |
+| Ansatt (`employee`) | Lese meny, ordrer og vakter, jobbe med ordrer, egne stemplinger og søknader. Ingen lønnsdata |
+
 ## Faser
 
 1. ✅ Prosjektoppsett, innlogging, layout, meny, stedvelger, lys/mørk modus
-2. Datamodell med RLS og testdata
-3. Hjem og Innstillinger → Butikk
-4. Meny · 5. Ordrer og Pågående · 6. Statistikk og Oppgjør · 7. Vaktplan · 8. Gjester og Kanaler · 9. Spør Palett · 10. Publisering og sikkerhet
+2. ✅ Datamodell med RLS og testdata
+3. ✅ Hjem og Innstillinger → Butikk
+4. ✅ Meny · 5. ✅ Ordrer og Pågående · 6. ✅ Statistikk og Oppgjør · 7. Vaktplan · 8. Gjester og Kanaler · 9. Spør Palett · 10. Publisering og sikkerhet

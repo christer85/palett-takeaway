@@ -1,7 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/logg-inn"];
+const PUBLIC_PATHS = ["/logg-inn", "/auth"];
+// Sider innloggede brukere sendes bort fra (callback må alltid få kjøre)
+const GUEST_ONLY = ["/logg-inn"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -38,7 +40,8 @@ export async function updateSession(request: NextRequest) {
     return copyCookies(response, NextResponse.redirect(url));
   }
 
-  if (user && isPublic) {
+  const guestOnly = GUEST_ONLY.some((p) => path === p || path.startsWith(p + "/"));
+  if (user && guestOnly) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     url.search = "";

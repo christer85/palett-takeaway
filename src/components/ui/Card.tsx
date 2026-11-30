@@ -1,8 +1,8 @@
 import { cn } from "./cn";
 
-export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
+export function Card({ className, children, id }: { className?: string; children: React.ReactNode; id?: string }) {
   return (
-    <section className={cn("rounded-[var(--radius-card)] border border-line bg-card p-6", className)}>
+    <section id={id} className={cn("rounded-[var(--radius-card)] border border-line bg-card p-6", className)}>
       {children}
     </section>
   );

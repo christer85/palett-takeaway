@@ -1,26 +1,58 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { ShieldOff } from "lucide-react";
+import { getAccess } from "@/lib/locations";
 import { getPrefs } from "@/lib/i18n/server";
+import { formatPhone } from "@/lib/format";
 import { ShellProvider } from "@/components/shell/ShellProvider";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { Dialogs } from "@/components/shell/Dialogs";
+import { Toaster } from "@/components/ui/Toast";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { buttonClass } from "@/components/ui/Button";
+import { signOut } from "@/app/actions";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) redirect("/logg-inn");
+  const access = await getAccess();
+  if (!access.userId) redirect("/logg-inn");
 
-  const { lang, theme, sidebarCollapsed, locationId } = await getPrefs();
-  const phone = (data.claims.phone as string | undefined) ?? "";
+  const { lang, theme, sidebarCollapsed } = await getPrefs();
+
+  // Innlogget, men uten tilgang til noe sted
+  if (!access.current) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-shell p-4">
+        <div className="w-full max-w-md rounded-[28px] bg-surface p-2">
+          <div className="rounded-[22px] border border-line bg-card">
+            <EmptyState
+              icon={ShieldOff}
+              title={lang === "nb" ? "Du har ikke tilgang ennå" : "You don't have access yet"}
+              text={
+                lang === "nb"
+                  ? `Be en med full tilgang om å gi ${access.email || formatPhone(access.phone)} tilgang til et sted.`
+                  : `Ask someone with full access to give ${access.email || formatPhone(access.phone)} access to a location.`
+              }
+              action={
+                <form action={signOut}>
+                  <button type="submit" className={buttonClass("secondary")}>
+                    {lang === "nb" ? "Logg ut" : "Sign out"}
+                  </button>
+                </form>
+              }
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <ShellProvider
       initialTheme={theme}
       initialLang={lang}
       initialCollapsed={sidebarCollapsed}
-      initialLocationId={locationId}
-      // Tilgangsnivå hentes fra user_access i fase 2.
-      user={{ phone, access: "full" }}
+      locations={access.locations}
+      initialLocationId={access.current.id}
+      user={{ phone: access.phone, email: access.email }}
     >
       <div className="flex min-h-dvh bg-shell">
         <Sidebar />
@@ -31,6 +63,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </div>
       <Dialogs />
+      <Toaster />
     </ShellProvider>
   );
 }

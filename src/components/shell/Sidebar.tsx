@@ -80,7 +80,7 @@ export function Sidebar() {
 
 function SidebarContent({ collapsed, mobile = false }: { collapsed: boolean; mobile?: boolean }) {
   const { dict } = useI18n();
-  const { toggleCollapsed, setDrawerOpen } = useShell();
+  const { toggleCollapsed, setDrawerOpen, user } = useShell();
   const pathname = usePathname();
   // Bare grupper brukeren har åpnet/lukket selv lagres; ellers er gruppen for siden du står på foldet ut.
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -118,7 +118,7 @@ function SidebarContent({ collapsed, mobile = false }: { collapsed: boolean; mob
       {/* Meny */}
       <nav className="-mx-1 flex-1 overflow-y-auto px-1 py-1" aria-label="Hovedmeny">
         <ul className="space-y-0.5">
-          {NAV.map((g) => {
+          {NAV.filter((g) => !(g.key === "vaktplan" && user.access === "employee")).map((g) => {
             const Icon = g.icon;
             const active = groupActive(pathname, g);
             const label = dict.nav[g.key];
@@ -277,11 +277,11 @@ function LocationSwitcher({ collapsed }: { collapsed: boolean }) {
           <button
             disabled
             className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm text-muted"
-            title={t(dict.shell.comingInPhase, { n: 2 })}
+            title={t(dict.shell.comingInPhase, { n: 8 })}
           >
             <Plus className="size-4" />
             <span className="flex-1 text-left">{dict.shell.addLocation}</span>
-            <span className="text-[11px]">{t(dict.shell.comingInPhase, { n: 2 })}</span>
+            <span className="text-[11px]">{t(dict.shell.comingInPhase, { n: 8 })}</span>
           </button>
         </div>
       )}
@@ -325,7 +325,7 @@ function SidebarFooter({ collapsed }: { collapsed: boolean }) {
         </span>
         {!collapsed && (
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm leading-tight font-medium tabular">{formatPhone(user.phone) || "—"}</span>
+            <span className="block truncate text-sm leading-tight font-medium tabular">{user.email || formatPhone(user.phone) || "—"}</span>
             <span className="block text-[11px] leading-tight text-shell-muted">{dict.shell.access[user.access]}</span>
           </span>
         )}
