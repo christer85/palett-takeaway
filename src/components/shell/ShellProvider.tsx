@@ -21,7 +21,7 @@ type ShellState = {
   locations: Location[];
   location: Location;
   setLocation: (id: string) => void;
-  user: { phone: string; email: string; access: AccessRole };
+  user: { phone: string; email: string; name: string; access: AccessRole };
 };
 
 const ShellContext = createContext<ShellState | null>(null);
@@ -40,7 +40,7 @@ export function ShellProvider({
   initialCollapsed: boolean;
   locations: Location[];
   initialLocationId: string;
-  user: { phone: string; email: string };
+  user: { phone: string; email: string; name: string };
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -118,7 +118,7 @@ export function ShellProvider({
         location,
         setLocation,
         // Tilgangsnivået gjelder valgt sted
-        user: { phone: user.phone, email: user.email, access: location.role },
+        user: { phone: user.phone, email: user.email, name: user.name, access: location.role },
       }}
     >
       {children}

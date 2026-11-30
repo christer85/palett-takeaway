@@ -34,6 +34,12 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   ShieldAlert,
+  Thermometer,
+  Grid3X3,
+  CalendarHeart,
+  GraduationCap,
+  Archive,
+  BookOpen,
   ClipboardCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -48,6 +54,8 @@ export type NavLeaf = {
   icon: LucideIcon;
   phase: number;
   empty: { title: Bi; text: Bi };
+  /** Skjules for rollen Ansatt */
+  managerOnly?: boolean;
 };
 
 export type NavGroup = {
@@ -166,6 +174,27 @@ export const NAV: NavGroup[] = [
       leaf("avvik", "/internkontroll/avvik", ShieldAlert, 11,
         { nb: "Ingen avvik", en: "No deviations" },
         { nb: "Registrer avvik når noe går galt, så det blir fulgt opp.", en: "Register deviations so they are followed up." }),
+      leaf("ikMat", "/internkontroll/ik-mat", Thermometer, 11,
+        { nb: "Ingen logger ennå", en: "No logs yet" },
+        { nb: "Temperatur, varemottak og renhold.", en: "Temperature, goods receipt and cleaning." }),
+      leaf("risiko", "/internkontroll/risiko", Grid3X3, 11,
+        { nb: "Ingen risikoanalyser", en: "No risk assessments" },
+        { nb: "Kartlegg hva som kan gå galt, og hva dere gjør for å hindre det.", en: "Map what can go wrong and how you prevent it." }),
+      leaf("handboker", "/internkontroll/handboker", BookOpen, 11,
+        { nb: "Ingen håndbøker", en: "No handbooks" },
+        { nb: "Rutiner og håndbøker med versjoner og kvittering.", en: "Procedures with versions and acknowledgement." }),
+      leaf("arshjul", "/internkontroll/arshjul", CalendarHeart, 11,
+        { nb: "Tomt årshjul", en: "Empty annual plan" },
+        { nb: "Faste aktiviteter gjennom året.", en: "Recurring activities through the year." }),
+      leaf("kompetanse", "/internkontroll/kompetanse", GraduationCap, 11,
+        { nb: "Ingen kurs registrert", en: "No courses" },
+        { nb: "Kurs og sertifikater med utløpsdato.", en: "Courses and certificates with expiry." }),
+      { ...leaf("arkiv", "/internkontroll/arkiv", Archive, 11,
+        { nb: "Arkivet er tomt", en: "Archive is empty" },
+        { nb: "Slettede elementer og historikk.", en: "Deleted items and history." }), managerOnly: true },
+      { ...leaf("ikInnstillinger", "/internkontroll/innstillinger", SlidersHorizontal, 11,
+        { nb: "Innstillinger", en: "Settings" },
+        { nb: "Roller i internkontrollen.", en: "Roles in internal control." }), managerOnly: true },
     ],
   },
   {

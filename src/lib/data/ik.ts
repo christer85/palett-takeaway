@@ -41,8 +41,9 @@ export async function userNames(ids: (string | null)[]) {
     supabase.from("employees").select("user_id, first_name, last_name").in("user_id", unique),
   ]);
   const out: Record<string, string> = {};
-  for (const u of users.data ?? []) out[u.id] = u.name || u.email || u.phone || "Ukjent";
+  for (const u of users.data ?? []) out[u.id] = u.email || u.phone || "Ukjent";
   for (const e of emps.data ?? []) if (e.user_id) out[e.user_id] = `${e.first_name} ${e.last_name}`.trim();
+  for (const u of users.data ?? []) if (u.name) out[u.id] = u.name; // navnet brukeren selv har satt, vinner
   return out;
 }
 

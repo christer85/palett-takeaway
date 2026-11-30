@@ -85,3 +85,17 @@ export function fromLocalInput(value: string): string {
 export function isOverdue(due: string | null, status: IkStatus, today: string) {
   return !!due && status !== "lukket" && due < today;
 }
+
+// Risiko ---------------------------------------------------------------------------
+export type IkRiskLevel = E["ik_risk_level"];
+export const RISK: Record<IkRiskLevel, { label: string; tone: Tone; cell: string }> = {
+  lav: { label: "Lav", tone: "ok", cell: "bg-ok-bg text-ok-fg" },
+  middels: { label: "Middels", tone: "warn", cell: "bg-warn-bg text-warn-fg" },
+  hoy: { label: "Høy", tone: "crit", cell: "bg-crit-bg text-crit-fg" },
+};
+/** Samme regel som i databasen: 1–4 lav, 5–9 middels, 10–25 høy */
+export const riskLevel = (score: number): IkRiskLevel => (score >= 10 ? "hoy" : score >= 5 ? "middels" : "lav");
+export const PROBABILITY = ["", "Svært lite sannsynlig", "Lite sannsynlig", "Mulig", "Sannsynlig", "Svært sannsynlig"];
+export const CONSEQUENCE = ["", "Ubetydelig", "Liten", "Moderat", "Alvorlig", "Svært alvorlig"];
+
+export const HANDBOOK_CATEGORY: Record<string, string> = { hms: "HMS", ikmat: "IK-Mat", personal: "Personal", annet: "Annet" };

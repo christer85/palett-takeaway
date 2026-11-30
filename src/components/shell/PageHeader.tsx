@@ -4,7 +4,7 @@ import { Menu } from "lucide-react";
 import { Fragment } from "react";
 import { useShell } from "./ShellProvider";
 import { useI18n } from "@/lib/i18n/client";
-import { LogoMark } from "@/components/ui/Logo";
+import { Wordmark } from "@/components/ui/Logo";
 
 /** Toppfelt: brødsmulesti («Salg / Ordrer»), valgfritt statusmerke og sidens egne handlinger. */
 export function PageHeader({
@@ -29,7 +29,7 @@ export function PageHeader({
         >
           <Menu className="size-5" />
         </button>
-        <LogoMark className="size-6 lg:hidden" />
+        <span className="lg:hidden"><Wordmark className="h-5" /></span>
         <nav aria-label="Brødsmulesti" className="min-w-0">
           <ol className="flex items-center gap-1.5 truncate text-[15px]">
             {crumbs.map((c, i) => (

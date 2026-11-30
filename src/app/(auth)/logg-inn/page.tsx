@@ -1,5 +1,5 @@
 import { LoginForm } from "./LoginForm";
-import { LogoMark } from "@/components/ui/Logo";
+import { Wordmark } from "@/components/ui/Logo";
 
 export const metadata = { title: "Logg inn" };
 
@@ -11,9 +11,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/logg-inn">
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-shell p-4">
-      <div className="mb-6 flex items-center gap-2.5 text-shell-text">
-        <LogoMark className="size-9" />
-        <span className="text-lg font-semibold tracking-tight">Palett Backoffice</span>
+      <div className="mb-7 flex flex-col items-center gap-2 text-shell-text">
+        <Wordmark tone="light" className="h-12" />
+        <span className="text-sm tracking-wide text-shell-muted">Backoffice</span>
       </div>
       <div className="w-full max-w-[400px] rounded-[28px] bg-surface p-2">
         <div className="rounded-[22px] border border-line bg-card p-7">

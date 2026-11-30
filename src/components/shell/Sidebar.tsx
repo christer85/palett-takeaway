@@ -23,7 +23,7 @@ import { useI18n } from "@/lib/i18n/client";
 import { t } from "@/lib/i18n";
 import { formatPhone } from "@/lib/format";
 import { cn } from "@/components/ui/cn";
-import { LogoMark } from "@/components/ui/Logo";
+import { LogoMark, Wordmark } from "@/components/ui/Logo";
 import { useShell } from "./ShellProvider";
 import { signOut } from "@/app/actions";
 
@@ -89,8 +89,7 @@ function SidebarContent({ collapsed, mobile = false }: { collapsed: boolean; mob
     <div className="flex h-full flex-col gap-3 px-3 py-4 text-shell-text">
       {/* Logo og skjul-knapp */}
       <div className={cn("flex items-center gap-2.5 px-1.5", collapsed && "flex-col")}>
-        <LogoMark />
-        {!collapsed && <span className="text-[15px] font-semibold tracking-tight">Palett</span>}
+        {collapsed ? <LogoMark className="size-7" /> : <Wordmark tone="light" className="h-6" />}
         <div className={cn(!collapsed && "ml-auto")}>
           {mobile ? (
             <button
@@ -173,7 +172,7 @@ function SidebarContent({ collapsed, mobile = false }: { collapsed: boolean; mob
                 </button>
                 {!collapsed && isOpen && (
                   <ul className="mt-0.5 mb-1.5 ml-[21px] space-y-0.5 border-l border-shell-border pl-2.5">
-                    {g.children!.map((c) => {
+                    {g.children!.filter((c) => !(c.managerOnly && user.access === "employee")).map((c) => {
                       const childActive = isActive(pathname, c.href);
                       return (
                         <li key={c.key}>
@@ -320,15 +319,18 @@ function SidebarFooter({ collapsed }: { collapsed: boolean }) {
           collapsed && "flex-col bg-transparent p-0",
         )}
       >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-shell-active text-shell-text">
-          <UserRound className="size-4" />
-        </span>
-        {!collapsed && (
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm leading-tight font-medium tabular">{user.email || formatPhone(user.phone) || "—"}</span>
-            <span className="block text-[11px] leading-tight text-shell-muted">{dict.shell.access[user.access]}</span>
+        <Link href="/profil" title={dict.shell.profile} aria-label={dict.shell.profile}
+          className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-lg hover:opacity-90", collapsed && "flex-none")}>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-shell-active text-[13px] font-semibold text-shell-text">
+            {user.name ? user.name.trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase() : <UserRound className="size-4" />}
           </span>
-        )}
+          {!collapsed && (
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm leading-tight font-medium tabular">{user.name || user.email || formatPhone(user.phone) || "—"}</span>
+              <span className="block text-[11px] leading-tight text-shell-muted">{dict.shell.access[user.access]}</span>
+            </span>
+          )}
+        </Link>
         <form action={signOut}>
           <button
             type="submit"

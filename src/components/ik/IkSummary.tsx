@@ -30,7 +30,7 @@ export function IkSummary({ data, isManager, compact = false }: { data: IkDashbo
       sub: dev.total === 0 ? "Ingen åpne avvik" : [dev.overdue ? `${dev.overdue} forfalt` : null, serious ? `${serious} høy/kritisk` : null].filter(Boolean).join(" · ") || "Ingen forfalte",
     },
     {
-      href: "/internkontroll/oversikt",
+      href: "/internkontroll/arshjul",
       icon: CalendarClock,
       label: "Forfalte aktiviteter",
       value: data.overdue_activities,
@@ -38,7 +38,7 @@ export function IkSummary({ data, isManager, compact = false }: { data: IkDashbo
       sub: data.overdue_activities ? "i årshjulet" : "Alt i rute",
     },
     {
-      href: "/internkontroll/oversikt",
+      href: "/internkontroll/ik-mat",
       icon: Thermometer,
       label: "Temperatur i dag",
       value: `${temp.logged}/${temp.units}`,
@@ -47,7 +47,7 @@ export function IkSummary({ data, isManager, compact = false }: { data: IkDashbo
     },
     ...(isManager
       ? [{
-          href: "/internkontroll/oversikt",
+          href: "/internkontroll/kompetanse",
           icon: GraduationCap,
           label: "Kurs som går ut",
           value: data.expiring_certifications,
@@ -75,9 +75,9 @@ export function IkSummary({ data, isManager, compact = false }: { data: IkDashbo
       {!compact && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
-            <CardTitle>Risiko per nivå</CardTitle>
+            <CardTitle><Link href="/internkontroll/risiko" className="hover:underline">Risiko per nivå</Link></CardTitle>
             {riskTotal === 0 ? (
-              <p className="mt-2 text-sm text-muted">Ingen risikoanalyser ennå. De kommer i neste steg av internkontrollen.</p>
+              <p className="mt-2 text-sm text-muted">Ingen risikoanalyser ennå. <Link href="/internkontroll/risiko" className="text-accent hover:underline">Lag den første</Link>.</p>
             ) : (
               <div className="mt-4 space-y-2">
                 {(["hoy", "middels", "lav"] as const).map((l) => {
@@ -99,7 +99,7 @@ export function IkSummary({ data, isManager, compact = false }: { data: IkDashbo
           </Card>
 
           <Card>
-            <CardTitle className="first-letter:uppercase">Årshjul for {month}</CardTitle>
+            <CardTitle className="first-letter:uppercase"><Link href="/internkontroll/arshjul" className="hover:underline">Årshjul for {month}</Link></CardTitle>
             {data.month_activities.length === 0 ? (
               <p className="mt-2 text-sm text-muted">Ingen aktiviteter denne måneden.</p>
             ) : (
