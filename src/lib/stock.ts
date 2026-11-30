@@ -118,3 +118,64 @@ export function deadlineText(d: Date, now = new Date()) {
   const dm = d.toLocaleDateString("nb-NO", { timeZone: "Europe/Oslo", day: "2-digit", month: "2-digit" });
   return `${wd} ${dm} kl. ${time}`;
 }
+
+export const PO_STATUS: Record<string, { label: string; tone: "off" | "warn" | "ok" | "crit" }> = {
+  utkast: { label: "Utkast", tone: "off" },
+  sendt: { label: "Sendt", tone: "warn" },
+  delvis_mottatt: { label: "Delvis mottatt", tone: "warn" },
+  mottatt: { label: "Mottatt", tone: "ok" },
+  kansellert: { label: "Kansellert", tone: "crit" },
+};
+
+/** dd.mm.åååå fra yyyy-mm-dd */
+export function dateNo(iso: string | null | undefined) {
+  if (!iso) return "";
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  return `${d}.${m}.${y}`;
+}
+
+type OrderTextInput = {
+  number: number;
+  expected_date: string | null;
+  note: string | null;
+  supplier: { name: string; contact_name: string | null; customer_number: string | null };
+  location: { name: string; street: string | null; postal_code: string | null; city: string | null; phone: string | null };
+  lines: { name: string; supplier_article_no: string | null; article_no: string | null; qty: number; order_unit_name: string }[];
+  sender: string;
+};
+
+/** Ferdig e-post til leverandøren (emne og tekst). */
+export function orderEmail(o: OrderTextInput) {
+  const subject = `Bestilling #${o.number} fra Palett ${o.location.name}${o.supplier.customer_number ? ` – kundenr. ${o.supplier.customer_number}` : ""}`;
+  const width = Math.max(8, ...o.lines.map((l) => (l.supplier_article_no ?? "").length));
+  const lines = o.lines.map((l) => `${(l.supplier_article_no ?? "–").padEnd(width)}  ${formatQty(l.qty)} ${l.order_unit_name}  ${l.name}`).join("\n");
+  const address = [o.location.street, [o.location.postal_code, o.location.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const body = [
+    `Hei${o.supplier.contact_name ? ` ${o.supplier.contact_name.split(" ")[0]}` : ""},`,
+    "",
+    `Vi ønsker å bestille følgende${o.expected_date ? ` til levering ${dateNo(o.expected_date)}` : ""}:`,
+    "",
+    `${"Art.nr".padEnd(width)}  Antall  Vare`,
+    lines,
+    "",
+    o.supplier.customer_number ? `Kundenummer: ${o.supplier.customer_number}` : null,
+    `Vår bestilling: #${o.number}`,
+    address ? `Leveringsadresse: Palett ${o.location.name}, ${address}` : null,
+    o.note ? `\nMerknad: ${o.note}` : null,
+    "",
+    "Gi gjerne beskjed hvis noe ikke kan leveres.",
+    "",
+    "Med vennlig hilsen",
+    o.sender,
+    `Palett ${o.location.name}`,
+    o.location.phone ? `Tlf. ${o.location.phone}` : null,
+  ]
+    .filter((x) => x !== null)
+    .join("\n");
+  return { subject, body };
+}
+
+/** Liste til nettportal: «art.nr <tab> antall» per linje. */
+export function portalList(lines: { supplier_article_no: string | null; article_no: string | null; qty: number; name: string }[]) {
+  return lines.map((l) => `${l.supplier_article_no ?? l.article_no ?? l.name}\t${formatQty(l.qty)}`).join("\n");
+}

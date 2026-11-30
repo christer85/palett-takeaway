@@ -106,3 +106,104 @@ export async function getStockOverview(ctx: StockContext) {
   return { ...catalog, rows };
 }
 export type StockOverview = Awaited<ReturnType<typeof getStockOverview>>;
+
+// Bestillinger --------------------------------------------------------------------------------------
+
+export async function getPurchaseOrders(ctx: StockContext) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("purchase_orders")
+    .select("id, number, status, supplier_id, expected_date, sent_at, created_at, closed_at, suppliers (name, order_method), purchase_order_lines (qty, unit_price_ore)")
+    .eq("location_id", ctx.locationId)
+    .order("created_at", { ascending: false })
+    .limit(300);
+  if (error) throw new Error(`Kunne ikke hente bestillinger: ${error.message}`);
+  return (data ?? []).map((po) => {
+    const s = po.suppliers as unknown as { name: string; order_method: string } | null;
+    const lines = po.purchase_order_lines ?? [];
+    return {
+      id: po.id,
+      number: po.number,
+      status: po.status,
+      supplier_id: po.supplier_id,
+      supplier: s?.name ?? "Ukjent",
+      order_method: s?.order_method ?? "epost",
+      expected_date: po.expected_date,
+      sent_at: po.sent_at,
+      created_at: po.created_at,
+      closed_at: po.closed_at,
+      line_count: lines.length,
+      total_ore: lines.reduce((sum, l) => sum + Math.round(Number(l.qty) * (l.unit_price_ore ?? 0)), 0),
+    };
+  });
+}
+export type PurchaseOrderListRow = Awaited<ReturnType<typeof getPurchaseOrders>>[number];
+
+/** Én bestilling med linjer, mottatt så langt, leverandør og sted (til e-post/PDF). */
+export async function getPurchaseOrder(ctx: StockContext, id: string) {
+  const supabase = await createClient();
+  const { data: po } = await supabase
+    .from("purchase_orders")
+    .select("id, number, status, supplier_id, expected_date, note, sent_at, sent_by, created_at, created_by, closed_at")
+    .eq("id", id)
+    .eq("location_id", ctx.locationId)
+    .maybeSingle();
+  if (!po) return null;
+  const [lines, supplier, slots, location, receipts] = await Promise.all([
+    supabase
+      .from("purchase_order_lines")
+      .select("id, item_id, qty, unit_price_ore, order_unit_name, order_unit_factor, supplier_article_no, sort_order, stock_items (name, article_no, epd_nr, base_unit)")
+      .eq("purchase_order_id", id)
+      .order("sort_order")
+      .order("created_at"),
+    supabase.from("suppliers").select(SUPPLIER_FIELDS).eq("id", po.supplier_id).single(),
+    supabase.from("supplier_delivery_slots").select("order_weekday, order_cutoff, delivery_weekday").eq("supplier_id", po.supplier_id),
+    supabase.from("locations").select("name, street, postal_code, city, phone, email").eq("id", ctx.locationId).single(),
+    supabase.from("ik_goods_receipts").select("id, received_at, temperature_c, accepted, packaging_ok, dates_ok, labelling_ok, comment, deviation_id").eq("purchase_order_id", id).is("deleted_at", null).order("received_at"),
+  ]);
+  const ids = (lines.data ?? []).map((l) => l.id);
+  const received = new Map<string, number>();
+  const receiptLog: { occurred_at: string; qty: number; line_id: string; created_by: string | null; comment: string | null }[] = [];
+  if (ids.length) {
+    const { data: mv } = await supabase
+      .from("stock_movements")
+      .select("purchase_order_line_id, qty, occurred_at, created_by, comment")
+      .in("purchase_order_line_id", ids)
+      .eq("type", "mottak")
+      .order("occurred_at");
+    for (const m of mv ?? []) {
+      received.set(m.purchase_order_line_id!, (received.get(m.purchase_order_line_id!) ?? 0) + Number(m.qty));
+      receiptLog.push({ occurred_at: m.occurred_at, qty: Number(m.qty), line_id: m.purchase_order_line_id!, created_by: m.created_by, comment: m.comment });
+    }
+  }
+  return {
+    ...po,
+    supplier: { ...supplier.data!, slots: slots.data ?? [] },
+    location: location.data!,
+    receipts: receipts.data ?? [],
+    receiptLog,
+    lines: (lines.data ?? []).map((l) => {
+      const item = l.stock_items as unknown as { name: string; article_no: string | null; epd_nr: string | null; base_unit: string };
+      const factor = Number(l.order_unit_factor);
+      const rec = received.get(l.id) ?? 0;
+      return {
+        id: l.id,
+        item_id: l.item_id,
+        name: item.name,
+        article_no: item.article_no,
+        epd_nr: item.epd_nr,
+        base_unit: item.base_unit,
+        qty: Number(l.qty),
+        unit_price_ore: l.unit_price_ore,
+        order_unit_name: l.order_unit_name,
+        order_unit_factor: factor,
+        supplier_article_no: l.supplier_article_no,
+        /** mottatt i grunnenhet */
+        received_base: rec,
+        /** mottatt omregnet til bestillingsenhet */
+        received: rec / factor,
+      };
+    }),
+  };
+}
+export type PurchaseOrderDetail = NonNullable<Awaited<ReturnType<typeof getPurchaseOrder>>>;

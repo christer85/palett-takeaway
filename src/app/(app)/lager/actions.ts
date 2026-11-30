@@ -536,3 +536,240 @@ export async function getItemHistory(itemId: string): Promise<HistoryRow[]> {
     };
   });
 }
+
+// Bestillinger ---------------------------------------------------------------------------------------
+
+async function manager() {
+  const ctx = await getStockContext();
+  return ctx.isManager ? ctx : null;
+}
+
+async function itemLine(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, itemId: string) {
+  const { data } = await supabase
+    .from("stock_items")
+    .select("id, order_unit_name, order_unit_factor, supplier_article_no, price_ore, is_active")
+    .eq("id", itemId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  return data;
+}
+
+/** Ny bestilling (utkast) hos en leverandør, eventuelt med linjer. */
+export async function createPurchaseOrder(supplierId: string, lines: { item_id: string; qty: number }[] = [], expectedDate: string | null = null): Promise<Result> {
+  const ctx = await manager();
+  if (!ctx) return fail("Bare ledere kan lage bestillinger.");
+  const supabase = await createClient();
+  const { data: sup } = await supabase.from("suppliers").select("id, is_active, is_supplier").eq("id", supplierId).eq("organization_id", ctx.organizationId).maybeSingle();
+  if (!sup || !sup.is_active || !sup.is_supplier) return fail("Velg en aktiv leverandør.");
+  if (expectedDate && !/^\d{4}-\d{2}-\d{2}$/.test(expectedDate)) return fail("Ugyldig leveringsdato.");
+  const { data: po, error } = await supabase
+    .from("purchase_orders")
+    .insert({ location_id: ctx.locationId, supplier_id: supplierId, expected_date: expectedDate })
+    .select("id, number")
+    .single();
+  if (error) return dbError(error, "Kunne ikke opprette bestillingen.");
+  for (const [i, l] of lines.entries()) {
+    if (!(l.qty > 0)) continue;
+    const it = await itemLine(supabase, ctx.organizationId, l.item_id);
+    if (!it) continue;
+    const { error: e } = await supabase.from("purchase_order_lines").insert({
+      location_id: ctx.locationId,
+      purchase_order_id: po.id,
+      item_id: it.id,
+      qty: l.qty,
+      unit_price_ore: it.price_ore,
+      order_unit_name: it.order_unit_name,
+      order_unit_factor: it.order_unit_factor,
+      supplier_article_no: it.supplier_article_no,
+      sort_order: i + 1,
+    });
+    if (e) return dbError(e, "Bestillingen er laget, men ikke alle linjene kunne legges til.");
+  }
+  return done(`Bestilling #${po.number} er opprettet.`, po.id);
+}
+
+export async function addPoLine(poId: string, itemId: string, qty: number): Promise<Result> {
+  const ctx = await manager();
+  if (!ctx) return fail("Bare ledere kan endre bestillinger.");
+  if (!(qty > 0) || qty > 100000) return fail("Antall må være større enn 0.");
+  const supabase = await createClient();
+  const it = await itemLine(supabase, ctx.organizationId, itemId);
+  if (!it) return fail("Fant ikke varen.");
+  const { data: existing } = await supabase.from("purchase_order_lines").select("id, qty").eq("purchase_order_id", poId).eq("item_id", itemId).maybeSingle();
+  if (existing) {
+    const { error } = await supabase.from("purchase_order_lines").update({ qty: Number(existing.qty) + qty }).eq("id", existing.id);
+    if (error) return dbError(error, "Kunne ikke oppdatere linjen.");
+    return done("Antallet er lagt til linjen som fantes fra før.");
+  }
+  const { count } = await supabase.from("purchase_order_lines").select("id", { count: "exact", head: true }).eq("purchase_order_id", poId);
+  const { error } = await supabase.from("purchase_order_lines").insert({
+    location_id: ctx.locationId,
+    purchase_order_id: poId,
+    item_id: it.id,
+    qty,
+    unit_price_ore: it.price_ore,
+    order_unit_name: it.order_unit_name,
+    order_unit_factor: it.order_unit_factor,
+    supplier_article_no: it.supplier_article_no,
+    sort_order: (count ?? 0) + 1,
+  });
+  if (error) return dbError(error, "Kunne ikke legge til varen.");
+  return done("Varen er lagt til.");
+}
+
+/** Endre antall (og pris – bare Full tilgang) på en linje i et utkast. */
+export async function updatePoLine(lineId: string, qty: number, unitPriceOre?: number | null): Promise<Result> {
+  const ctx = await manager();
+  if (!ctx) return fail("Bare ledere kan endre bestillinger.");
+  if (!(qty > 0) || qty > 100000) return fail("Antall må være større enn 0.");
+  const supabase = await createClient();
+  const patch: { qty: number; unit_price_ore?: number | null } = { qty };
+  if (unitPriceOre !== undefined) {
+    if (!ctx.isAdmin) return fail("Bare Full tilgang kan endre priser.");
+    if (unitPriceOre !== null && (!Number.isInteger(unitPriceOre) || unitPriceOre < 0)) return fail("Ugyldig pris.");
+    patch.unit_price_ore = unitPriceOre;
+  }
+  const { error } = await supabase.from("purchase_order_lines").update(patch).eq("id", lineId).eq("location_id", ctx.locationId);
+  if (error) return dbError(error, "Kunne ikke lagre linjen.");
+  return done("Lagret.");
+}
+
+export async function removePoLine(lineId: string): Promise<Result> {
+  const ctx = await manager();
+  if (!ctx) return fail("Bare ledere kan endre bestillinger.");
+  const supabase = await createClient();
+  const { error } = await supabase.from("purchase_order_lines").delete().eq("id", lineId).eq("location_id", ctx.locationId);
+  if (error) return dbError(error, "Kunne ikke fjerne linjen.");
+  return done("Linjen er fjernet.");
+}
+
+export async function updatePo(poId: string, patch: { expected_date?: string | null; note?: string }): Promise<Result> {
+  const ctx = await manager();
+  if (!ctx) return fail("Bare ledere kan endre bestillinger.");
+  if (patch.expected_date && !/^\d{4}-\d{2}-\d{2}$/.test(patch.expected_date)) return fail("Ugyldig dato.");
+  const supabase = await createClient();
+  const row: { expected_date?: string | null; note?: string | null } = {};
+  if (patch.expected_date !== undefined) row.expected_date = patch.expected_date || null;
+  if (patch.note !== undefined) row.note = clean(patch.note);
+  const { error } = await supabase.from("purchase_orders").update(row).eq("id", poId).eq("location_id", ctx.locationId);
+  if (error) return dbError(error, "Kunne ikke lagre.");
+  return done("Lagret.");
+}
+
+export async function setPoStatus(poId: string, status: "sendt" | "kansellert" | "mottatt" | "utkast"): Promise<Result> {
+  const ctx = await manager();
+  if (!ctx) return fail("Bare ledere kan endre status på bestillinger.");
+  const supabase = await createClient();
+  const { data: po } = await supabase.from("purchase_orders").select("status, purchase_order_lines (id)").eq("id", poId).eq("location_id", ctx.locationId).maybeSingle();
+  if (!po) return fail("Fant ikke bestillingen.");
+  const from = po.status;
+  const allowed: Record<string, string[]> = {
+    sendt: ["utkast"],
+    utkast: ["sendt"], // angre «sendt» hvis ingenting er mottatt
+    kansellert: ["utkast", "sendt"],
+    mottatt: ["delvis_mottatt", "sendt"],
+  };
+  if (!allowed[status]?.includes(from)) return fail("Kan ikke endre status fra «" + from.replace("_", " ") + "».");
+  if (status === "sendt" && !(po.purchase_order_lines ?? []).length) return fail("Legg til minst én vare før du sender.");
+  const patch = status === "utkast" ? { status, sent_at: null, sent_by: null } : { status };
+  const { error } = await supabase.from("purchase_orders").update(patch).eq("id", poId);
+  if (error) return dbError(error, "Kunne ikke endre status.");
+  const msg = { sendt: "Bestillingen er merket som sendt.", utkast: "Bestillingen er tilbake som utkast.", kansellert: "Bestillingen er kansellert.", mottatt: "Bestillingen er avsluttet som mottatt." }[status];
+  return done(msg);
+}
+
+export type ReceiveInput = {
+  po_id: string;
+  lines: { line_id: string; qty: number }[]; // i bestillingsenhet
+  comment: string;
+  ik: null | { temperature_c: number | null; packaging_ok: boolean; dates_ok: boolean; labelling_ok: boolean; accepted: boolean; comment: string };
+};
+
+/** Varemottak på en bestilling: lager mottaksbevegelser (og IK-Mat varemottakskontroll). */
+export async function receivePurchaseOrder(input: ReceiveInput): Promise<Result & { deviationId?: string }> {
+  const ctx = await getStockContext();
+  const supabase = await createClient();
+  const { data: po } = await supabase
+    .from("purchase_orders")
+    .select("id, number, status, suppliers (name), purchase_order_lines (id, item_id, qty, unit_price_ore, order_unit_factor, stock_items (name))")
+    .eq("id", input.po_id)
+    .eq("location_id", ctx.locationId)
+    .maybeSingle();
+  if (!po) return fail("Fant ikke bestillingen.");
+  if (!["sendt", "delvis_mottatt"].includes(po.status)) return fail("Bestillingen må være sendt før varer kan tas imot.");
+  const lines = new Map((po.purchase_order_lines ?? []).map((l) => [l.id, l]));
+  const rows = input.lines.filter((l) => l.qty !== 0);
+  for (const l of rows) {
+    if (!lines.has(l.line_id)) return fail("Ukjent linje.");
+    if (!Number.isFinite(l.qty) || l.qty < 0 || l.qty > 100000) return fail("Ugyldig antall.");
+  }
+  const ik = input.ik;
+  if (!rows.length && !ik) return fail("Skriv inn mottatt antall.");
+  if (ik) {
+    const allOk = ik.packaging_ok && ik.dates_ok && ik.labelling_ok;
+    if ((!allOk || !ik.accepted) && !ik.comment.trim()) return fail("Skriv en kort kommentar om hva som ikke var i orden.");
+    if (ik.temperature_c !== null && (ik.temperature_c < -60 || ik.temperature_c > 150)) return fail("Ugyldig temperatur.");
+  }
+
+  const now = new Date().toISOString();
+  if (rows.length) {
+    const { error } = await supabase.from("stock_movements").insert(
+      rows.map((l) => {
+        const line = lines.get(l.line_id)!;
+        const factor = Number(line.order_unit_factor);
+        return {
+          location_id: ctx.locationId,
+          item_id: line.item_id,
+          type: "mottak" as const,
+          qty: Math.round(l.qty * factor * 1000) / 1000,
+          unit_cost_ore: line.unit_price_ore !== null ? line.unit_price_ore / factor : null,
+          purchase_order_line_id: line.id,
+          occurred_at: now,
+          comment: clean(input.comment) ?? `Bestilling #${po.number}`,
+        };
+      }),
+    );
+    if (error) return dbError(error, "Kunne ikke registrere varemottaket.");
+  }
+
+  let deviationId: string | undefined;
+  if (ik) {
+    const sup = (po.suppliers as unknown as { name: string } | null)?.name ?? "Ukjent leverandør";
+    const items = rows
+      .map((l) => {
+        const line = lines.get(l.line_id)!;
+        return `${(line.stock_items as unknown as { name: string }).name} ${formatNum(l.qty)}`;
+      })
+      .join(", ");
+    const { data, error } = await supabase
+      .from("ik_goods_receipts")
+      .insert({
+        location_id: ctx.locationId,
+        received_at: now,
+        supplier: sup.slice(0, 200),
+        items: `Bestilling #${po.number}${items ? `: ${items}` : ""}`.slice(0, 2000),
+        temperature_c: ik.temperature_c,
+        packaging_ok: ik.packaging_ok,
+        dates_ok: ik.dates_ok,
+        labelling_ok: ik.labelling_ok,
+        accepted: ik.accepted,
+        comment: clean(ik.comment),
+        purchase_order_id: po.id,
+        created_by: ctx.userId,
+      })
+      .select("deviation_id")
+      .single();
+    if (error) return fail(rows.length ? "Varene er tatt imot, men IK-kontrollen kunne ikke lagres. Registrer den under IK-Mat." : "Kunne ikke lagre IK-kontrollen.");
+    deviationId = data.deviation_id ?? undefined;
+    revalidatePath("/internkontroll", "layout");
+  }
+  const res = done(
+    rows.length
+      ? `Varemottaket er registrert${deviationId ? ", og et avvik er opprettet i internkontrollen" : ""}.`
+      : `IK-kontrollen er lagret${deviationId ? ", og et avvik er opprettet" : ""}.`,
+    po.id,
+  );
+  return { ...res, deviationId };
+}
+
+const formatNum = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
