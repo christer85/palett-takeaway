@@ -1695,6 +1695,7 @@ export type Database = {
           labelling_ok: boolean
           location_id: string
           packaging_ok: boolean
+          purchase_order_id: string | null
           received_at: string
           supplier: string
           temperature_c: number | null
@@ -1713,6 +1714,7 @@ export type Database = {
           labelling_ok?: boolean
           location_id: string
           packaging_ok?: boolean
+          purchase_order_id?: string | null
           received_at?: string
           supplier: string
           temperature_c?: number | null
@@ -1731,6 +1733,7 @@ export type Database = {
           labelling_ok?: boolean
           location_id?: string
           packaging_ok?: boolean
+          purchase_order_id?: string | null
           received_at?: string
           supplier?: string
           temperature_c?: number | null
@@ -1756,6 +1759,13 @@ export type Database = {
             columns: ["location_id"]
             isOneToOne: false
             referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_goods_receipts_purchase_order_id_fkey"
+            columns: ["purchase_order_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders"
             referencedColumns: ["id"]
           },
         ]
@@ -3269,6 +3279,150 @@ export type Database = {
           },
         ]
       }
+      purchase_order_lines: {
+        Row: {
+          created_at: string
+          id: string
+          item_id: string
+          location_id: string
+          order_unit_factor: number
+          order_unit_name: string
+          purchase_order_id: string
+          qty: number
+          sort_order: number
+          supplier_article_no: string | null
+          unit_price_ore: number | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          item_id: string
+          location_id: string
+          order_unit_factor: number
+          order_unit_name: string
+          purchase_order_id: string
+          qty: number
+          sort_order?: number
+          supplier_article_no?: string | null
+          unit_price_ore?: number | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_id?: string
+          location_id?: string
+          order_unit_factor?: number
+          order_unit_name?: string
+          purchase_order_id?: string
+          qty?: number
+          sort_order?: number
+          supplier_article_no?: string | null
+          unit_price_ore?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_order_lines_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "stock_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_order_lines_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_order_lines_purchase_order_id_fkey"
+            columns: ["purchase_order_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchase_orders: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          created_by: string | null
+          expected_date: string | null
+          id: string
+          location_id: string
+          note: string | null
+          number: number
+          sent_at: string | null
+          sent_by: string | null
+          status: Database["public"]["Enums"]["purchase_order_status"]
+          supplier_id: string
+          updated_at: string
+        }
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          expected_date?: string | null
+          id?: string
+          location_id: string
+          note?: string | null
+          number?: number
+          sent_at?: string | null
+          sent_by?: string | null
+          status?: Database["public"]["Enums"]["purchase_order_status"]
+          supplier_id: string
+          updated_at?: string
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          expected_date?: string | null
+          id?: string
+          location_id?: string
+          note?: string | null
+          number?: number
+          sent_at?: string | null
+          sent_by?: string | null
+          status?: Database["public"]["Enums"]["purchase_order_status"]
+          supplier_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_orders_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_orders_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_orders_sent_by_fkey"
+            columns: ["sent_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_orders_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       push_subscriptions: {
         Row: {
           auth: string
@@ -3755,6 +3909,676 @@ export type Database = {
           },
         ]
       }
+      stock_audit_log: {
+        Row: {
+          action: string
+          changed_at: string
+          changed_by: string | null
+          id: number
+          location_id: string | null
+          new_data: Json | null
+          old_data: Json | null
+          organization_id: string
+          row_id: string | null
+          table_name: string
+        }
+        Insert: {
+          action: string
+          changed_at?: string
+          changed_by?: string | null
+          id?: never
+          location_id?: string | null
+          new_data?: Json | null
+          old_data?: Json | null
+          organization_id: string
+          row_id?: string | null
+          table_name: string
+        }
+        Update: {
+          action?: string
+          changed_at?: string
+          changed_by?: string | null
+          id?: never
+          location_id?: string | null
+          new_data?: Json | null
+          old_data?: Json | null
+          organization_id?: string
+          row_id?: string | null
+          table_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_audit_log_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_audit_log_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_audit_log_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_categories: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          organization_id: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          organization_id: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          organization_id?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_categories_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_count_lines: {
+        Row: {
+          counted_at: string | null
+          counted_by: string | null
+          counted_qty: number | null
+          created_at: string
+          expected_qty: number | null
+          id: string
+          item_id: string
+          location_id: string
+          stock_count_id: string
+          updated_at: string
+        }
+        Insert: {
+          counted_at?: string | null
+          counted_by?: string | null
+          counted_qty?: number | null
+          created_at?: string
+          expected_qty?: number | null
+          id?: string
+          item_id: string
+          location_id: string
+          stock_count_id: string
+          updated_at?: string
+        }
+        Update: {
+          counted_at?: string | null
+          counted_by?: string | null
+          counted_qty?: number | null
+          created_at?: string
+          expected_qty?: number | null
+          id?: string
+          item_id?: string
+          location_id?: string
+          stock_count_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_count_lines_counted_by_fkey"
+            columns: ["counted_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "stock_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_stock_count_id_fkey"
+            columns: ["stock_count_id"]
+            isOneToOne: false
+            referencedRelation: "stock_counts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_counts: {
+        Row: {
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          finished_at: string | null
+          finished_by: string | null
+          id: string
+          location_id: string
+          note: string | null
+          status: Database["public"]["Enums"]["stock_count_status"]
+          title: string | null
+          updated_at: string
+        }
+        Insert: {
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          finished_at?: string | null
+          finished_by?: string | null
+          id?: string
+          location_id: string
+          note?: string | null
+          status?: Database["public"]["Enums"]["stock_count_status"]
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          finished_at?: string | null
+          finished_by?: string | null
+          id?: string
+          location_id?: string
+          note?: string | null
+          status?: Database["public"]["Enums"]["stock_count_status"]
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_counts_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "stock_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_counts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_counts_finished_by_fkey"
+            columns: ["finished_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_counts_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_item_settings: {
+        Row: {
+          created_at: string
+          item_id: string
+          location_id: string
+          max_qty: number | null
+          min_qty: number | null
+          shelf: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          item_id: string
+          location_id: string
+          max_qty?: number | null
+          min_qty?: number | null
+          shelf?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          location_id?: string
+          max_qty?: number | null
+          min_qty?: number | null
+          shelf?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_item_settings_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "stock_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_item_settings_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_items: {
+        Row: {
+          article_no: string | null
+          base_unit: Database["public"]["Enums"]["stock_unit"]
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          default_max_qty: number | null
+          default_min_qty: number | null
+          epd_nr: string | null
+          gtin: string | null
+          id: string
+          is_active: boolean
+          lead_time_days: number
+          name: string
+          note: string | null
+          order_unit_factor: number
+          order_unit_name: string
+          organization_id: string
+          price_ore: number | null
+          producer_id: string | null
+          supplier_article_no: string | null
+          supplier_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          article_no?: string | null
+          base_unit?: Database["public"]["Enums"]["stock_unit"]
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          default_max_qty?: number | null
+          default_min_qty?: number | null
+          epd_nr?: string | null
+          gtin?: string | null
+          id?: string
+          is_active?: boolean
+          lead_time_days?: number
+          name: string
+          note?: string | null
+          order_unit_factor?: number
+          order_unit_name?: string
+          organization_id: string
+          price_ore?: number | null
+          producer_id?: string | null
+          supplier_article_no?: string | null
+          supplier_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          article_no?: string | null
+          base_unit?: Database["public"]["Enums"]["stock_unit"]
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          default_max_qty?: number | null
+          default_min_qty?: number | null
+          epd_nr?: string | null
+          gtin?: string | null
+          id?: string
+          is_active?: boolean
+          lead_time_days?: number
+          name?: string
+          note?: string | null
+          order_unit_factor?: number
+          order_unit_name?: string
+          organization_id?: string
+          price_ore?: number | null
+          producer_id?: string | null
+          supplier_article_no?: string | null
+          supplier_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_items_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "stock_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_items_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_items_producer_id_fkey"
+            columns: ["producer_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_items_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_movements: {
+        Row: {
+          comment: string | null
+          corrects_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          item_id: string
+          location_id: string
+          occurred_at: string
+          order_item_id: string | null
+          purchase_order_line_id: string | null
+          qty: number
+          stock_count_id: string | null
+          type: Database["public"]["Enums"]["stock_movement_type"]
+          unit_cost_ore: number | null
+        }
+        Insert: {
+          comment?: string | null
+          corrects_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          item_id: string
+          location_id: string
+          occurred_at?: string
+          order_item_id?: string | null
+          purchase_order_line_id?: string | null
+          qty: number
+          stock_count_id?: string | null
+          type: Database["public"]["Enums"]["stock_movement_type"]
+          unit_cost_ore?: number | null
+        }
+        Update: {
+          comment?: string | null
+          corrects_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          item_id?: string
+          location_id?: string
+          occurred_at?: string
+          order_item_id?: string | null
+          purchase_order_line_id?: string | null
+          qty?: number
+          stock_count_id?: string | null
+          type?: Database["public"]["Enums"]["stock_movement_type"]
+          unit_cost_ore?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_corrects_id_fkey"
+            columns: ["corrects_id"]
+            isOneToOne: false
+            referencedRelation: "stock_movements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "stock_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_purchase_order_line_id_fkey"
+            columns: ["purchase_order_line_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_order_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_stock_count_id_fkey"
+            columns: ["stock_count_id"]
+            isOneToOne: false
+            referencedRelation: "stock_counts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_recipe_lines: {
+        Row: {
+          created_at: string
+          id: string
+          item_id: string
+          location_id: string
+          product_id: string
+          qty: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          item_id: string
+          location_id: string
+          product_id: string
+          qty: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_id?: string
+          location_id?: string
+          product_id?: string
+          qty?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_recipe_lines_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "stock_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_recipe_lines_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_recipe_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      supplier_delivery_slots: {
+        Row: {
+          created_at: string
+          delivery_weekday: number
+          id: string
+          order_cutoff: string
+          order_weekday: number
+          organization_id: string
+          supplier_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          delivery_weekday: number
+          id?: string
+          order_cutoff?: string
+          order_weekday: number
+          organization_id: string
+          supplier_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          delivery_weekday?: number
+          id?: string
+          order_cutoff?: string
+          order_weekday?: number
+          organization_id?: string
+          supplier_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_delivery_slots_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_delivery_slots_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suppliers: {
+        Row: {
+          contact_name: string | null
+          created_at: string
+          created_by: string | null
+          customer_number: string | null
+          email: string | null
+          id: string
+          is_active: boolean
+          is_producer: boolean
+          is_supplier: boolean
+          min_order_ore: number | null
+          name: string
+          note: string | null
+          order_email: string | null
+          order_method: Database["public"]["Enums"]["supplier_order_method"]
+          organization_id: string
+          phone: string | null
+          portal_url: string | null
+          updated_at: string
+        }
+        Insert: {
+          contact_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_number?: string | null
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          is_producer?: boolean
+          is_supplier?: boolean
+          min_order_ore?: number | null
+          name: string
+          note?: string | null
+          order_email?: string | null
+          order_method?: Database["public"]["Enums"]["supplier_order_method"]
+          organization_id: string
+          phone?: string | null
+          portal_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          contact_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_number?: string | null
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          is_producer?: boolean
+          is_supplier?: boolean
+          min_order_ore?: number | null
+          name?: string
+          note?: string | null
+          order_email?: string | null
+          order_method?: Database["public"]["Enums"]["supplier_order_method"]
+          organization_id?: string
+          phone?: string | null
+          portal_url?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suppliers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suppliers_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       till_days: {
         Row: {
           business_date: string
@@ -4167,7 +4991,30 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      stock_on_hand: {
+        Row: {
+          item_id: string | null
+          last_movement_at: string | null
+          location_id: string | null
+          qty: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "stock_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       customer_list: {
@@ -4189,6 +5036,7 @@ export type Database = {
           total_ore: number
         }[]
       }
+      finish_stock_count: { Args: { p_count: string }; Returns: number }
       forget_customer: { Args: { p_customer: string }; Returns: undefined }
       generate_timesheets: {
         Args: { loc: string; p_from: string; p_to: string }
@@ -4271,8 +5119,18 @@ export type Database = {
       pay_period_status: "in_progress" | "needs_lock" | "locked"
       payment_status: "unpaid" | "paid" | "refunded"
       product_kind: "product" | "heading"
+      purchase_order_status:
+        | "utkast"
+        | "sendt"
+        | "delvis_mottatt"
+        | "mottatt"
+        | "kansellert"
       request_kind: "time_off" | "shift_swap" | "timesheet_fix" | "contract"
       sales_channel: "pos" | "kiosk" | "web" | "wolt" | "foodora" | "invoice"
+      stock_count_status: "pagar" | "fullfort" | "forkastet"
+      stock_movement_type: "mottak" | "telling" | "svinn" | "intern" | "salg"
+      stock_unit: "stk" | "kg" | "liter" | "g" | "pakke"
+      supplier_order_method: "epost" | "portal" | "telefon" | "edi"
       timesheet_status: "pending" | "approved" | "transferred"
       tip_distribution: "hours" | "equal"
       wage_kind: "base" | "supplement"
@@ -4447,8 +5305,19 @@ export const Constants = {
       pay_period_status: ["in_progress", "needs_lock", "locked"],
       payment_status: ["unpaid", "paid", "refunded"],
       product_kind: ["product", "heading"],
+      purchase_order_status: [
+        "utkast",
+        "sendt",
+        "delvis_mottatt",
+        "mottatt",
+        "kansellert",
+      ],
       request_kind: ["time_off", "shift_swap", "timesheet_fix", "contract"],
       sales_channel: ["pos", "kiosk", "web", "wolt", "foodora", "invoice"],
+      stock_count_status: ["pagar", "fullfort", "forkastet"],
+      stock_movement_type: ["mottak", "telling", "svinn", "intern", "salg"],
+      stock_unit: ["stk", "kg", "liter", "g", "pakke"],
+      supplier_order_method: ["epost", "portal", "telefon", "edi"],
       timesheet_status: ["pending", "approved", "transferred"],
       tip_distribution: ["hours", "equal"],
       wage_kind: ["base", "supplement"],
