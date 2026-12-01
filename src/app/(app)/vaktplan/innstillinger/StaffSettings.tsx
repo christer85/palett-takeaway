@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
+import { Loader2, LocateFixed, MapPin, Plus, Trash2 } from "lucide-react";
 import type { StaffContext } from "@/lib/data/staff";
 import { formatKr, formatPhone, oreToInput, parseKr } from "@/lib/format";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -12,7 +12,9 @@ import { Card, CardTitle } from "@/components/ui/Card";
 import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
-import { deleteRow, saveRow, saveStaffSettings, setDepartmentLeaders } from "../admin-actions";
+import { deleteRow, saveGeofence, saveRow, saveStaffSettings, setDepartmentLeaders } from "../admin-actions";
+import { getPosition } from "@/lib/geo";
+import { Switch } from "@/components/ui/Switch";
 
 const TABS = [
   ["generelt", "Generelt"],
@@ -128,6 +130,7 @@ export function StaffSettings({ crumbs, tab, ctx, wageTypes, templates, leaders 
             {saveBtn}
           </Card>
         )}
+        {tab === "stempling" && <GeofenceCard s={s} ro={ro} />}
 
         {tab === "aml" && (
           <Card>
@@ -316,6 +319,89 @@ function Templates({ rows, ctx, ro, run }: { rows: Tpl[]; ctx: StaffContext; ro:
           <input aria-label="Timelønn" className={cn(inputClass, "h-9")} placeholder="kr/t" value={d.wage} onChange={(e) => setD({ ...d, wage: e.target.value })} />
           <Button disabled={!d.name.trim() || parseKr(d.wage) === null} onClick={() => { run(() => saveRow("contract_templates", { name: d.name, staff_role_id: d.staff_role_id || null, employment_type: d.employment_type, position_pct: d.position_pct, hourly_wage_ore: parseKr(d.wage) })); setD({ ...d, name: "", wage: "" }); }}><Plus className="size-4" /></Button>
         </div>
+      )}
+    </Card>
+  );
+}
+
+function GeofenceCard({ s, ro }: { s: StaffContext["settings"]; ro: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [locating, setLocating] = useState(false);
+  const [g, setG] = useState({
+    enabled: s.punch_geofence_enabled,
+    lat: s.punch_lat === null ? "" : String(s.punch_lat),
+    lng: s.punch_lng === null ? "" : String(s.punch_lng),
+    radius: s.punch_radius_m,
+  });
+  const num = (v: string) => (v.trim() === "" ? null : Number(v.trim().replace(",", ".")));
+  const lat = num(g.lat);
+  const lng = num(g.lng);
+
+  async function useMine() {
+    setLocating(true);
+    const p = await getPosition(15000);
+    setLocating(false);
+    if ("error" in p) return toast(p.error === "denied" ? "Du må tillate posisjon i nettleseren." : "Fant ikke posisjonen. Prøv igjen, gjerne nær et vindu.", "error");
+    setG({ ...g, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) });
+    toast(`Posisjonen er hentet (nøyaktighet ca. ${Math.round(p.accuracy)} m). Husk å lagre.`);
+  }
+
+  return (
+    <Card>
+      <CardTitle className="flex items-center gap-2"><MapPin className="size-4 text-muted" /> Stempling med posisjon</CardTitle>
+      <p className="mt-1 text-sm text-muted">
+        Når dette er på, sjekker appen avstanden til butikken når noen stempler inn og ut. Stemplingen lagres uansett, men merkes «utenfor området» eller «uten posisjon» hos lederen. Bare avstand og nøyaktighet lagres – ikke den ansattes koordinater.
+      </p>
+      <div className="mt-4 rounded-2xl bg-card-muted p-4">
+        <Switch checked={g.enabled} onChange={(x) => setG({ ...g, enabled: x })} disabled={ro || pending} label="Sjekk posisjon ved stempling" />
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        <label className="text-sm">
+          <span className="mb-1 block font-medium text-ink">Breddegrad</span>
+          <input className={cn(inputClass, "tabular", g.lat && (lat === null || Number.isNaN(lat)) && "border-crit-fg")} inputMode="decimal" value={g.lat} onChange={(e) => setG({ ...g, lat: e.target.value })} disabled={ro} placeholder="59.913900" />
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block font-medium text-ink">Lengdegrad</span>
+          <input className={cn(inputClass, "tabular", g.lng && (lng === null || Number.isNaN(lng)) && "border-crit-fg")} inputMode="decimal" value={g.lng} onChange={(e) => setG({ ...g, lng: e.target.value })} disabled={ro} placeholder="10.752200" />
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block font-medium text-ink">Radius</span>
+          <div className="relative">
+            <input type="number" min={25} max={5000} step={25} className={cn(inputClass, "pr-10")} value={g.radius} onChange={(e) => setG({ ...g, radius: Number(e.target.value) })} disabled={ro} />
+            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted">m</span>
+          </div>
+        </label>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {!ro && (
+          <Button onClick={useMine} disabled={locating}>
+            {locating ? <Loader2 className="size-4 animate-spin" /> : <LocateFixed className="size-4" />} Bruk min posisjon
+          </Button>
+        )}
+        {lat !== null && lng !== null && !Number.isNaN(lat) && !Number.isNaN(lng) && (
+          <a href={`https://www.google.com/maps?q=${lat},${lng}`} target="_blank" rel="noopener noreferrer" className="text-sm text-accent hover:underline">
+            Vis i kart
+          </a>
+        )}
+      </div>
+      <p className="mt-2 text-[12px] text-muted">Tips: trykk «Bruk min posisjon» mens du står i butikken. GPS innendørs kan bomme med 20–100 m, så 150 m er et trygt utgangspunkt.</p>
+      {!ro && (
+        <Button
+          variant="primary"
+          className="mt-5"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              if ((lat !== null && Number.isNaN(lat)) || (lng !== null && Number.isNaN(lng))) return toast("Ugyldige koordinater.", "error");
+              const r = await saveGeofence({ enabled: g.enabled, lat, lng, radius: g.radius });
+              toast(r.message ?? "", r.ok ? "ok" : "error");
+              if (r.ok) router.refresh();
+            })
+          }
+        >
+          Lagre
+        </Button>
       )}
     </Card>
   );

@@ -112,3 +112,18 @@ export async function setDepartmentLeaders(departmentId: string, userIds: string
   }
   return done("Ledere er lagret.");
 }
+
+/** Stempling med posisjon: av/på, butikkens koordinater og radius (bare Full tilgang). */
+export async function saveGeofence(v: { enabled: boolean; lat: number | null; lng: number | null; radius: number }): Promise<Result> {
+  const c = await ctx(true);
+  if (!c) return { ok: false, message: "Bare Full tilgang kan endre innstillingene." };
+  if (!Number.isInteger(v.radius) || v.radius < 25 || v.radius > 5000) return { ok: false, message: "Radius må være mellom 25 og 5000 meter." };
+  if ((v.lat === null) !== (v.lng === null)) return { ok: false, message: "Fyll inn både breddegrad og lengdegrad." };
+  if (v.lat !== null && (Math.abs(v.lat) > 90 || Math.abs(v.lng!) > 180)) return { ok: false, message: "Ugyldige koordinater." };
+  if (v.enabled && v.lat === null) return { ok: false, message: "Legg inn butikkens posisjon før du slår på sjekken." };
+  const { error } = await c.supabase
+    .from("settings")
+    .update({ punch_geofence_enabled: v.enabled, punch_lat: v.lat, punch_lng: v.lng, punch_radius_m: v.radius })
+    .eq("location_id", c.loc);
+  return error ? { ok: false, message: "Kunne ikke lagre." } : done(v.enabled ? "Posisjonssjekk ved stempling er slått på." : "Lagret.");
+}

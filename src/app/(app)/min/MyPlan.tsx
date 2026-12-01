@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Clock, Loader2, Megaphone, Pin, Repeat, UserX } from "lucide-react";
+import { Clock, Loader2, MapPin, Megaphone, Pin, Repeat, UserX } from "lucide-react";
 import type { MyPage } from "./data";
 import { formatDayLong, osloDateString } from "@/lib/format";
 import { formatHM, formatHours, minutes, osloDate, osloTime } from "@/lib/time";
@@ -16,11 +16,13 @@ import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
 import { answerSwap, requestSwap, togglePunch } from "./actions";
+import { getPosition } from "@/lib/geo";
 import { PushToggle } from "@/components/shell/PushToggle";
 
 export function MyPlan({ data }: { data: MyPage }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [locating, setLocating] = useState(false);
   const [swap, setSwap] = useState<MyPage["shifts"][number] | null>(null);
   const { ctx, me } = data;
   const role = (id: string | null) => ctx.roles.find((r) => r.id === id)?.name ?? "";
@@ -57,7 +59,21 @@ export function MyPlan({ data }: { data: MyPage }) {
         <p className="text-sm text-muted first-letter:uppercase">{formatDayLong(new Date())}</p>
         <h1 className="-mt-2 text-2xl font-semibold tracking-tight text-ink">Hei, {me.first_name}!</h1>
 
-        <PunchCard punch={data.punch} next={data.shifts[0]} pending={pending} onPunch={() => run(togglePunch)} />
+        <PunchCard
+          punch={data.punch}
+          next={data.shifts[0]}
+          pending={pending || locating}
+          locating={locating}
+          geofence={data.ctx.settings.punch_geofence_enabled && data.ctx.settings.punch_lat !== null}
+          onPunch={async () => {
+            if (data.ctx.settings.punch_geofence_enabled && data.ctx.settings.punch_lat !== null) {
+              setLocating(true);
+              const pos = await getPosition();
+              setLocating(false);
+              run(() => togglePunch(pos));
+            } else run(() => togglePunch());
+          }}
+        />
 
         {data.incoming.length > 0 && (
           <Card className="border-warn-fg/40 bg-warn-bg/40">
@@ -170,7 +186,7 @@ function addDaysStr(d: string, n: number) {
   return new Date(Date.UTC(y, m - 1, dd + n)).toISOString().slice(0, 10);
 }
 
-function PunchCard({ punch, next, pending, onPunch }: { punch: MyPage["punch"]; next?: MyPage["shifts"][number]; pending: boolean; onPunch: () => void }) {
+function PunchCard({ punch, next, pending, locating, geofence, onPunch }: { punch: MyPage["punch"]; next?: MyPage["shifts"][number]; pending: boolean; locating: boolean; geofence: boolean; onPunch: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
@@ -197,6 +213,11 @@ function PunchCard({ punch, next, pending, onPunch }: { punch: MyPage["punch"]; 
         {pending ? <Loader2 className="size-7 animate-spin" /> : <Clock className="mb-1 size-7" />}
         {inside ? "Stemple ut" : "Stemple inn"}
       </button>
+      {geofence && (
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-muted">
+          <MapPin className="size-3.5" /> {locating ? "Henter posisjon …" : "Posisjonen sjekkes når du stempler (lagres ikke)."}
+        </p>
+      )}
     </Card>
   );
 }

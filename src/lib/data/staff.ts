@@ -21,7 +21,7 @@ export const getStaffContext = cache(async () => {
     supabase.from("employee_group_members").select("employee_id, group_id").eq("location_id", loc),
     // RLS: bare ledere/admin får avtaler (lønn)
     supabase.from("contracts").select("employee_id, staff_role_id, employment_type, position_pct, hourly_wage_ore").eq("location_id", loc).is("valid_to", null),
-    supabase.from("settings").select("weekly_labor_budget_ore, labor_pct_target_bp, max_daily_minutes, max_weekly_minutes, min_daily_rest_minutes, min_weekly_rest_minutes, break_threshold_minutes, auto_break_minutes, tripletex_status, tip_distribution, punch_rounding_minutes").eq("location_id", loc).maybeSingle(),
+    supabase.from("settings").select("weekly_labor_budget_ore, labor_pct_target_bp, max_daily_minutes, max_weekly_minutes, min_daily_rest_minutes, min_weekly_rest_minutes, break_threshold_minutes, auto_break_minutes, tripletex_status, tip_distribution, punch_rounding_minutes, punch_geofence_enabled, punch_lat, punch_lng, punch_radius_m").eq("location_id", loc).maybeSingle(),
   ]);
 
   const isAdmin = current!.role === "full";
@@ -69,6 +69,10 @@ export const getStaffContext = cache(async () => {
       tripletex_status: s?.tripletex_status ?? "not_connected",
       tip_distribution: s?.tip_distribution ?? "hours",
       punch_rounding_minutes: s?.punch_rounding_minutes ?? 0,
+      punch_geofence_enabled: s?.punch_geofence_enabled ?? false,
+      punch_lat: s?.punch_lat === null || s?.punch_lat === undefined ? null : Number(s.punch_lat),
+      punch_lng: s?.punch_lng === null || s?.punch_lng === undefined ? null : Number(s.punch_lng),
+      punch_radius_m: s?.punch_radius_m ?? 150,
     },
   };
 });

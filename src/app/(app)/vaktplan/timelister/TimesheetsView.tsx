@@ -19,13 +19,14 @@ import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
 import { TimeSelect } from "@/components/forms/TimeSelect";
 import { approveEntries, exportPayrollCsv, sendToTripletex, updateEntry } from "./actions";
+import { formatDistance } from "@/lib/geo";
 
 type Entry = {
   id: string; employee_id: string; shift_id: string | null; punch_id: string | null; department_id: string | null; staff_role_id: string | null;
   work_date: string; planned_start: string | null; planned_end: string | null; punched_in: string | null; punched_out: string | null;
   unpaid_break_minutes: number; paid_minutes: number; status: "pending" | "approved" | "transferred"; note: string | null; approved_at: string | null;
 };
-type Punch = { id: string; employee_id: string; shift_id: string | null; punched_in_at: string; punched_out_at: string | null; break_minutes: number; status: string };
+type Punch = { id: string; employee_id: string; shift_id: string | null; punched_in_at: string; punched_out_at: string | null; break_minutes: number; status: string; in_geo: string | null; in_distance_m: number | null; in_accuracy_m: number | null; out_geo: string | null; out_distance_m: number | null; out_accuracy_m: number | null };
 type Export = { id: string; period_from: string; period_to: string; kind: string; status: string; line_count: number; total_minutes: number; error: string | null; created_at: string };
 type Tab = "timer" | "stemplinger" | "lonn" | "rapporter";
 type StatusFilter = "all" | "deviation" | "pending" | "approved" | "transferred";
@@ -247,7 +248,7 @@ export function TimesheetsView(props: {
             ) : (
               <table className="w-full text-[13px]">
                 <thead className="border-b border-line bg-card-muted text-left text-muted">
-                  <tr>{["Dato", "Ansatt", "Inn", "Ut", "Tid", "Vakt"].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr>
+                  <tr>{["Dato", "Ansatt", "Inn", "Ut", "Tid", "Vakt", "Posisjon"].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {props.punches.map((p) => (
@@ -258,6 +259,7 @@ export function TimesheetsView(props: {
                       <td className="px-4 py-2.5 tabular">{p.punched_out_at ? osloTime(p.punched_out_at) : <Badge tone="ok">Inne nå</Badge>}</td>
                       <td className="px-4 py-2.5 tabular">{p.punched_out_at ? formatHM(minutes(p.punched_in_at, p.punched_out_at)) : "–"}</td>
                       <td className="px-4 py-2.5 text-muted">{p.shift_id ? "Planlagt" : "Uten vakt"}</td>
+                      <td className="px-4 py-2.5"><GeoBadges p={p} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -456,5 +458,23 @@ function Reports({ entries, ctx }: { entries: Entry[]; ctx: StaffContext }) {
         </tbody>
       </table>
     </Card>
+  );
+}
+
+function GeoBadge({ label, geo, distance, accuracy }: { label: string; geo: string | null; distance: number | null; accuracy: number | null }) {
+  if (!geo) return null;
+  const title = accuracy !== null ? `Nøyaktighet ca. ${accuracy} m` : undefined;
+  if (geo === "ok") return <span title={title}><Badge tone="ok">{label} i butikken</Badge></span>;
+  if (geo === "utenfor") return <span title={title}><Badge tone="warn">{label} {formatDistance(distance)} unna</Badge></span>;
+  return <Badge tone="off">{label} uten posisjon</Badge>;
+}
+
+function GeoBadges({ p }: { p: Punch }) {
+  if (!p.in_geo && !p.out_geo) return <span className="text-muted">–</span>;
+  return (
+    <div className="flex flex-wrap gap-1">
+      <GeoBadge label="Inn" geo={p.in_geo} distance={p.in_distance_m} accuracy={p.in_accuracy_m} />
+      <GeoBadge label="Ut" geo={p.out_geo} distance={p.out_distance_m} accuracy={p.out_accuracy_m} />
+    </div>
   );
 }

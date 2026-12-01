@@ -42,7 +42,7 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/vaktp
   if (dep) q = q.eq("department_id", dep);
   const [entries, punches, exports, payroll] = await Promise.all([
     q,
-    supabase.from("punches").select("id, employee_id, shift_id, punched_in_at, punched_out_at, break_minutes, status").eq("location_id", ctx.locationId).gte("punched_in_at", toUtc(from)).lt("punched_in_at", toUtc(to)).order("punched_in_at", { ascending: false }),
+    supabase.from("punches").select("id, employee_id, shift_id, punched_in_at, punched_out_at, break_minutes, status, in_geo, in_distance_m, in_accuracy_m, out_geo, out_distance_m, out_accuracy_m").eq("location_id", ctx.locationId).gte("punched_in_at", toUtc(from)).lt("punched_in_at", toUtc(to)).order("punched_in_at", { ascending: false }),
     supabase.from("payroll_exports").select("id, period_from, period_to, kind, status, line_count, total_minutes, error, created_at").eq("location_id", ctx.locationId).order("created_at", { ascending: false }).limit(10),
     tab === "lonn" ? buildPayroll(ctx.locationId, from, to, dep) : Promise.resolve(null),
   ]);

@@ -6,6 +6,7 @@ import { getAccess } from "@/lib/locations";
 import { osloDateString } from "@/lib/format";
 import { osloIso } from "@/lib/time";
 import { notifyEmployees } from "@/lib/push";
+import { checkFence, formatDistance, type GeoInput } from "@/lib/geo";
 
 type Result = { ok: boolean; message?: string };
 const fail = (message: string): Result => ({ ok: false, message });
@@ -24,16 +25,36 @@ const refresh = () => {
 };
 
 /** Én knapp: stempler inn hvis du er ute, ut hvis du er inne. Knyttes til dagens vakt hvis den finnes. */
-export async function togglePunch(): Promise<Result & { state?: "in" | "out" }> {
+/** Stemple inn/ut. Med posisjon sjekkes avstand til butikken (stemplingen lagres uansett, men merkes). */
+export async function togglePunch(position?: GeoInput | null): Promise<Result & { state?: "in" | "out" }> {
   const m = await me();
   if (!m) return fail("Du er ikke registrert som medarbeider her.");
   const now = new Date();
+  const { data: st } = await m.supabase
+    .from("settings")
+    .select("punch_geofence_enabled, punch_lat, punch_lng, punch_radius_m")
+    .eq("location_id", m.loc)
+    .maybeSingle();
+  const geo = checkFence(
+    {
+      enabled: !!st?.punch_geofence_enabled,
+      lat: st?.punch_lat == null ? null : Number(st.punch_lat),
+      lng: st?.punch_lng == null ? null : Number(st.punch_lng),
+      radius: st?.punch_radius_m ?? 150,
+    },
+    position,
+  );
+  const note = !geo ? "" : geo.geo === "ok" ? "" : geo.geo === "utenfor" ? ` Merk: du var ${formatDistance(geo.distance)} fra butikken, så lederen ser at stemplingen er utenfor området.` : " Merk: posisjonen kunne ikke hentes, så lederen ser stemplingen som «uten posisjon».";
+
   const { data: open } = await m.supabase.from("punches").select("id, punched_in_at").eq("employee_id", m.emp.id).is("punched_out_at", null).order("punched_in_at", { ascending: false }).limit(1).maybeSingle();
   if (open) {
-    const { error } = await m.supabase.from("punches").update({ punched_out_at: now.toISOString() }).eq("id", open.id);
+    const { error } = await m.supabase
+      .from("punches")
+      .update({ punched_out_at: now.toISOString(), ...(geo ? { out_geo: geo.geo, out_distance_m: geo.distance, out_accuracy_m: geo.accuracy } : {}) })
+      .eq("id", open.id);
     if (error) return fail("Kunne ikke stemple ut.");
     refresh();
-    return { ok: true, state: "out", message: "Du er stemplet ut. Takk for i dag!" };
+    return { ok: true, state: "out", message: `Du er stemplet ut. Takk for i dag!${note}` };
   }
   // Nærmeste publiserte vakt i dag
   const today = osloDateString(now);
@@ -45,10 +66,17 @@ export async function togglePunch(): Promise<Result & { state?: "in" | "out" }> 
     .lt("starts_at", osloIso(today, "23:59"))
     .order("starts_at");
   const shift = (shifts ?? []).sort((a, b) => Math.abs(Date.parse(a.starts_at) - now.getTime()) - Math.abs(Date.parse(b.starts_at) - now.getTime()))[0];
-  const { error } = await m.supabase.from("punches").insert({ location_id: m.loc, employee_id: m.emp.id, shift_id: shift?.id ?? null, punched_in_at: now.toISOString(), status: "pending" });
+  const { error } = await m.supabase.from("punches").insert({
+    location_id: m.loc,
+    employee_id: m.emp.id,
+    shift_id: shift?.id ?? null,
+    punched_in_at: now.toISOString(),
+    status: "pending",
+    ...(geo ? { in_geo: geo.geo, in_distance_m: geo.distance, in_accuracy_m: geo.accuracy } : {}),
+  });
   if (error) return fail("Kunne ikke stemple inn.");
   refresh();
-  return { ok: true, state: "in", message: shift ? "Du er stemplet inn på dagens vakt." : "Du er stemplet inn (uten planlagt vakt)." };
+  return { ok: true, state: "in", message: (shift ? "Du er stemplet inn på dagens vakt." : "Du er stemplet inn (uten planlagt vakt).") + note };
 }
 
 export async function addAvailability(input: { date: string; allDay: boolean; from: string; to: string; reason: string }): Promise<Result> {

@@ -40,7 +40,7 @@ export async function saveWebChannel(settings: WebSettings, guestMessage: string
   };
   const { error } = await supabase
     .from("channels")
-    .upsert({ location_id: loc.id, kind: "web", settings: clean as unknown as Json, guest_message: message || null }, { onConflict: "location_id,kind" });
+    .upsert({ location_id: loc.id, kind: "web", settings: clean as unknown as NonNullable<Json>, guest_message: message || null }, { onConflict: "location_id,kind" });
   if (error) return { ok: false, message: "Kunne ikke lagre innstillingene." };
   revalidatePath("/kanaler/nettbestilling");
   return { ok: true, message: "Innstillingene er lagret." };
