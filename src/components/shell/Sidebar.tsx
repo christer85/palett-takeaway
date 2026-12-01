@@ -18,7 +18,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { NAV, type NavGroup } from "@/lib/nav";
+import { navFor, type NavGroup } from "@/lib/nav";
 import { useI18n } from "@/lib/i18n/client";
 import { t } from "@/lib/i18n";
 import { formatPhone } from "@/lib/format";
@@ -117,7 +117,7 @@ function SidebarContent({ collapsed, mobile = false }: { collapsed: boolean; mob
       {/* Meny */}
       <nav className="-mx-1 flex-1 overflow-y-auto px-1 py-1" aria-label="Hovedmeny">
         <ul className="space-y-0.5">
-          {NAV.filter((g) => !(g.key === "vaktplan" && user.access === "employee")).map((g) => {
+          {navFor(user.access).map((g) => {
             const Icon = g.icon;
             const active = groupActive(pathname, g);
             const label = dict.nav[g.key];
@@ -172,7 +172,7 @@ function SidebarContent({ collapsed, mobile = false }: { collapsed: boolean; mob
                 </button>
                 {!collapsed && isOpen && (
                   <ul className="mt-0.5 mb-1.5 ml-[21px] space-y-0.5 border-l border-shell-border pl-2.5">
-                    {g.children!.filter((c) => !(c.managerOnly && user.access === "employee")).map((c) => {
+                    {g.children!.map((c) => {
                       const childActive = isActive(pathname, c.href);
                       return (
                         <li key={c.key}>

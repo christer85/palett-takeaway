@@ -280,3 +280,43 @@ export function findNav(pathname: string): { group?: NavGroup; leaf?: NavLeaf } 
   }
   return {};
 }
+
+/** Sider rollen Ansatt kan se. Alt annet i menyen skjules og sperres for ansatte. */
+export const EMPLOYEE_PAGES = new Set<string>([
+  "/min",
+  "/min/tilgjengelighet",
+  "/min/fravaer",
+  "/salg/ordrer",
+  "/salg/pagaende",
+  "/lager/oversikt",
+  "/lager/varer",
+  "/lager/telling",
+  "/lager/bestillinger",
+  "/internkontroll/oversikt",
+  "/internkontroll/avvik",
+  "/internkontroll/ik-mat",
+  "/internkontroll/handboker",
+  "/internkontroll/arshjul",
+  "/internkontroll/kompetanse",
+  "/internkontroll/allergener",
+]);
+
+type Role = "full" | "leader" | "employee";
+
+const leafVisible = (l: NavLeaf, role: Role) => role !== "employee" || (!l.managerOnly && EMPLOYEE_PAGES.has(l.href));
+
+/** Menyen slik den skal vises for en rolle (tomme grupper fjernes). */
+export function navFor(role: Role): NavGroup[] {
+  return NAV.flatMap((g) => {
+    if (!g.children) return [g];
+    const children = g.children.filter((c) => leafVisible(c, role));
+    return children.length ? [{ ...g, children }] : [];
+  });
+}
+
+/** Kan rollen åpne denne stien? Sider utenfor menyen (profil, varsler) er åpne for alle. */
+export function canOpen(pathname: string, role: Role): boolean {
+  if (role !== "employee") return true;
+  const { leaf } = findNav(pathname);
+  return leaf ? leafVisible(leaf, role) : true;
+}

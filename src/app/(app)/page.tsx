@@ -19,8 +19,9 @@ export default async function HomePage() {
   const store = await getStore(current!.id);
   const items = getSetupItems(store, lang);
   const setupDone = items.every((i) => i.state === "done");
+  const isEmployee = current!.role === "employee";
   const [figures, ik] = await Promise.all([
-    setupDone ? getTodayFigures(current!.id) : Promise.resolve(null),
+    setupDone && !isEmployee ? getTodayFigures(current!.id) : Promise.resolve(null),
     getIkDashboard(current!.id).catch(() => null),
   ]);
 
@@ -47,7 +48,7 @@ export default async function HomePage() {
           </section>
         )}
 
-        {setupDone ? (
+        {setupDone || isEmployee ? (
           <div className="max-w-md">
             <HoursCard hours={store.hours} lang={lang} />
           </div>
