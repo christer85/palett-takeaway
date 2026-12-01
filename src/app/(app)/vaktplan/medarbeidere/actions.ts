@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
 import { osloDateString } from "@/lib/format";
+import { inviteByEmail } from "@/lib/invite";
 
 type Result = { ok: boolean; message?: string };
 
@@ -84,15 +85,21 @@ export async function saveEmployee(v: EmployeeInput): Promise<Result> {
   const year = Number(osloDateString().slice(0, 4));
   await supabase.from("vacation_balances").upsert({ employee_id: id!, year, location_id: loc, entitled_days: v.vacation_days, carried_over_days: v.carried_over_days });
 
-  // Innlogging: gi tilgang som Ansatt (bare Full tilgang kan gi tilgang)
-  // Innlogging skjer med e-post og passord (kode på e-post første gang).
+  // Innlogging: gi tilgang som Ansatt og send invitasjon (bare Full tilgang kan gi tilgang)
+  let inviteNote = "";
   if (v.give_login && current.role === "full") {
     const email = v.email.trim().toLowerCase();
     if (!email) return { ok: true, message: "Medarbeideren er lagret, men trenger e-postadresse for å få innlogging." };
     const { data: exists } = await supabase.from("user_access").select("id").eq("location_id", loc).eq("email", email).maybeSingle();
-    if (!exists) await supabase.from("user_access").insert({ location_id: loc, email, role: "employee" });
+    if (!exists) {
+      const { error: aErr } = await supabase.from("user_access").insert({ location_id: loc, email, role: "employee" });
+      if (!aErr) {
+        const inv = await inviteByEmail(email);
+        inviteNote = inv.sent ? ` ${inv.message}` : ` Invitasjonen ble ikke sendt: ${inv.message}`;
+      }
+    }
   }
 
   revalidatePath("/vaktplan", "layout");
-  return { ok: true, message: v.id ? "Medarbeideren er lagret." : "Medarbeideren er lagt til." };
+  return { ok: true, message: (v.id ? "Medarbeideren er lagret." : "Medarbeideren er lagt til.") + inviteNote };
 }

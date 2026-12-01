@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess, type AccessRole } from "@/lib/locations";
+import { inviteByEmail } from "@/lib/invite";
 
 type Result = { ok: boolean; message: string };
 const ROLES: AccessRole[] = ["full", "leader", "employee"];
@@ -27,7 +28,7 @@ async function fullCount(loc: string) {
   return count ?? 0;
 }
 
-/** Gir tilgang på e-post (innlogging med passord, eller kode på e-post første gang). Telefon kan legges til som reserve. */
+/** Gir tilgang på e-post og sender invitasjon. Personen lager passord via lenken i invitasjonen. */
 export async function addAccess(input: string, role: AccessRole): Promise<Result> {
   const a = await admin();
   if (!a) return { ok: false, message: "Bare brukere med full tilgang kan gi tilgang." };
@@ -50,7 +51,20 @@ export async function addAccess(input: string, role: AccessRole): Promise<Result
     return { ok: false, message: "Kunne ikke gi tilgang." };
   }
   revalidatePath("/innstillinger/tilgang");
-  return { ok: true, message: email ? "Tilgang gitt. Personen logger inn med e-postadressen sin." : "Tilgang gitt på telefonnummer." };
+  if (!email) return { ok: true, message: "Tilgang gitt på telefonnummer." };
+  const inv = await inviteByEmail(email);
+  return inv.sent ? { ok: true, message: `Tilgang gitt. ${inv.message}` } : { ok: true, message: `Tilgang gitt, men: ${inv.message} Bruk «Send invitasjon» i listen.` };
+}
+
+/** Send invitasjon (eller lenke for å lage passord) på nytt. */
+export async function resendInvite(id: string): Promise<Result> {
+  const a = await admin();
+  if (!a) return { ok: false, message: "Bare brukere med full tilgang kan sende invitasjoner." };
+  const supabase = await createClient();
+  const { data: row } = await supabase.from("user_access").select("email").eq("id", id).eq("location_id", a.loc).maybeSingle();
+  if (!row?.email) return { ok: false, message: "Denne tilgangen har ingen e-postadresse." };
+  const inv = await inviteByEmail(row.email);
+  return { ok: inv.sent, message: inv.message };
 }
 
 export async function updateRole(id: string, role: AccessRole): Promise<Result> {

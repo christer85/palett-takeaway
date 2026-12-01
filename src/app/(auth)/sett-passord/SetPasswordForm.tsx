@@ -11,9 +11,11 @@ import { setPassword } from "./actions";
 export function SetPasswordForm({
   next,
   email,
+  reset = false,
 }: {
   next: string;
   email: string;
+  reset?: boolean;
 }) {
   const [password, setPw] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -40,12 +42,12 @@ export function SetPasswordForm({
     <div>
       <form onSubmit={submit} noValidate>
         <h1 className="text-xl font-semibold tracking-tight text-ink">
-          Lag et passord
+          {reset ? "Lag nytt passord" : "Velkommen! Lag et passord"}
         </h1>
         <p className="mt-1.5 mb-6 text-sm text-muted">
-          Neste gang logger du inn med{" "}
+          Du logger inn med{" "}
           <span className="font-medium text-ink">{email}</span> og passordet.
-          Glemmer du det, kan du alltid få en kode på e-post.
+          Glemmer du det, bruker du «Glemt passord?» på innloggingssiden.
         </p>
         {/* Skjult brukernavn så passordbehandleren lagrer riktig konto */}
         <input

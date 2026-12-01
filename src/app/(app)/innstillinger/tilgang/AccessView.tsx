@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Loader2, Mail, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { formatPhone } from "@/lib/format";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -12,7 +12,7 @@ import { Modal } from "@/components/ui/Modal";
 import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
-import { addAccess, removeAccess, updateRole } from "./actions";
+import { addAccess, removeAccess, resendInvite, updateRole } from "./actions";
 
 type Role = "full" | "leader" | "employee";
 type Person = { id: string; phone: string | null; email: string | null; role: Role; active: boolean; me: boolean; name: string | null; isEmployee: boolean; created_at: string };
@@ -71,12 +71,17 @@ export function AccessView({ crumbs, people, canEdit, roleLabels }: { crumbs: st
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     {p.name ?? "Uten navn"}
                     {p.me && <Badge tone="off">Deg</Badge>}
-                    {!p.active && <Badge tone="warn">Har ikke logget inn ennå</Badge>}
+                    {!p.active && <Badge tone="warn">Invitert – ikke logget inn ennå</Badge>}
                   </p>
                   <p className="text-[13px] text-muted">{p.email ?? formatPhone(p.phone)}{p.isEmployee && " · medarbeider"}</p>
                 </div>
                 {canEdit && !p.me ? (
                   <>
+                    {p.email && (
+                      <Button variant="ghost" className="px-2 text-[13px] text-muted hover:text-ink" disabled={pending} onClick={() => run(resendInvite(p.id))} title={p.active ? "Send lenke for å lage nytt passord" : "Send invitasjonen på nytt"}>
+                        <Mail className="size-4" /> {p.active ? "Nytt passord" : "Send invitasjon"}
+                      </Button>
+                    )}
                     <select aria-label={`Rolle for ${p.name ?? p.email ?? p.phone}`} className={cn(inputClass, "h-9 w-40 text-[13px]")} value={p.role} disabled={pending}
                       onChange={(e) => run(updateRole(p.id, e.target.value as Role))}>
                       {order.map((r) => <option key={r} value={r}>{roleLabels[r]}</option>)}
@@ -92,7 +97,7 @@ export function AccessView({ crumbs, people, canEdit, roleLabels }: { crumbs: st
         </Card>
         <p className="flex items-start gap-2 text-[13px] text-muted">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-          Tilgang gis på e-postadresse. Første gang logger personen inn med en kode på e-post og lager et passord. Deretter brukes e-post og passord. Ledere styrer vaktplan for avdelingene de er satt som leder for under Vaktplan → Innstillinger.
+          Tilgang gis på e-postadresse, og personen får en invitasjon på e-post med lenke for å lage passord. Ingen kan lage bruker selv. Ledere styrer vaktplan for avdelingene de er satt som leder for under Vaktplan → Innstillinger.
         </p>
       </div>
 
@@ -111,7 +116,7 @@ export function AccessView({ crumbs, people, canEdit, roleLabels }: { crumbs: st
           <div>
             <label htmlFor="a-phone" className="mb-1.5 block text-sm font-medium">E-postadresse</label>
             <input id="a-phone" type="email" autoFocus className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="navn@firma.no" />
-            <p className="mt-1 text-[13px] text-muted">Personen logger inn første gang med en kode på e-post og lager så et passord.</p>
+            <p className="mt-1 text-[13px] text-muted">Personen får en invitasjon på e-post og lager passord via lenken.</p>
           </div>
           <fieldset>
             <legend className="mb-1.5 text-sm font-medium">Rolle</legend>
