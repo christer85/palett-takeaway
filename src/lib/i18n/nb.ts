@@ -21,6 +21,7 @@ export const nb = {
     tilAvgjorelse: "Til avgjørelse",
     medarbeidere: "Medarbeidere",
     timelister: "Timelister",
+    rapport: "Rapport",
     innstillinger: "Innstillinger",
     kanaler: "Kanaler",
     nettbestilling: "Nettbestilling",

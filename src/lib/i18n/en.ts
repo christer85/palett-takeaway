@@ -23,6 +23,7 @@ export const en: Dict = {
     tilAvgjorelse: "To decide",
     medarbeidere: "Employees",
     timelister: "Timesheets",
+    rapport: "Report",
     innstillinger: "Settings",
     kanaler: "Channels",
     nettbestilling: "Online ordering",
