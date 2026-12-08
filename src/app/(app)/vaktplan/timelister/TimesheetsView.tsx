@@ -18,13 +18,14 @@ import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
 import { TimeSelect } from "@/components/forms/TimeSelect";
-import { approveEntries, exportPayrollCsv, sendToTripletex, updateEntry } from "./actions";
+import { approveEntries, exportPayrollCsv, resolveEntry, sendToTripletex, updateEntry } from "./actions";
 import { formatDistance } from "@/lib/geo";
 
 type Entry = {
   id: string; employee_id: string; shift_id: string | null; punch_id: string | null; department_id: string | null; staff_role_id: string | null;
   work_date: string; planned_start: string | null; planned_end: string | null; punched_in: string | null; punched_out: string | null;
   unpaid_break_minutes: number; paid_minutes: number; status: "pending" | "approved" | "transferred"; note: string | null; approved_at: string | null;
+  actual_in: string | null; actual_out: string | null; flags: string[];
 };
 type Punch = { id: string; employee_id: string; shift_id: string | null; punched_in_at: string; punched_out_at: string | null; break_minutes: number; status: string; in_geo: string | null; in_distance_m: number | null; in_accuracy_m: number | null; out_geo: string | null; out_distance_m: number | null; out_accuracy_m: number | null };
 type Export = { id: string; period_from: string; period_to: string; kind: string; status: string; line_count: number; total_minutes: number; error: string | null; created_at: string };
@@ -37,10 +38,24 @@ const STATUS: Record<Entry["status"], { label: string; tone: Tone }> = {
   transferred: { label: "Overført", tone: "off" },
 };
 
-/** Avvik: mangler stempling/utstempling, eller mer enn 15 min forskjell fra planen */
+/** Merker som må avklares av leder før raden kan godkjennes (settes av generate_timesheets). */
+function flagText(e: Entry): string | null {
+  const f = e.flags ?? [];
+  if (f.includes("uavklart")) return "Uavklart – glemte å stemple ut";
+  const parts: string[] = [];
+  if (f.includes("mangler_ut")) parts.push(`Mangler utstempling – foreslått ${e.planned_end ? osloTime(e.planned_end) : "?"}`);
+  if (f.includes("tidlig_inn") && e.actual_in && e.planned_start) parts.push(`Inn ${osloTime(e.actual_in)}, ${minutes(e.actual_in, e.planned_start)} min før vaktstart`);
+  if (f.includes("sen_ut") && e.actual_out && e.planned_end) parts.push(`Ut ${osloTime(e.actual_out)}, ${minutes(e.planned_end, e.actual_out)} min etter vaktslutt`);
+  return parts.length ? parts.join(" · ") : null;
+}
+const needsReview = (e: Entry) => e.status === "pending" && (e.flags ?? []).length > 0;
+
+/** Avvik: merker som må avklares, mangler stempling, eller mer enn 15 min forskjell fra planen */
 function deviation(e: Entry): string | null {
+  const flagged = flagText(e);
+  if (flagged) return flagged;
   if (!e.punched_in) return "Mangler stempling";
-  if (!e.punched_out) return "Mangler utstempling";
+  if (!e.punched_out) return "Stemplet inn nå";
   if (e.planned_start && Math.abs(minutes(e.planned_start, e.punched_in)) > 15) return minutes(e.planned_start, e.punched_in) > 0 ? "Kom senere enn planlagt" : "Kom tidligere enn planlagt";
   if (e.planned_end && Math.abs(minutes(e.planned_end, e.punched_out)) > 15) return minutes(e.planned_end, e.punched_out) > 0 ? "Gikk senere enn planlagt" : "Gikk tidligere enn planlagt";
   if (!e.planned_start) return "Uten planlagt vakt";
@@ -87,7 +102,7 @@ export function TimesheetsView(props: {
         .sort((a, b) => Number(!!deviation(b) && b.status === "pending") - Number(!!deviation(a) && a.status === "pending") || a.work_date.localeCompare(b.work_date)),
     [entries, employee, status],
   );
-  const approvable = rows.filter((e) => e.status === "pending" && e.punched_out);
+  const approvable = rows.filter((e) => e.status === "pending" && e.punched_out && !needsReview(e));
   const counts = {
     deviation: entries.filter((e) => deviation(e) && e.status === "pending").length,
     pending: entries.filter((e) => e.status === "pending").length,
@@ -205,7 +220,7 @@ export function TimesheetsView(props: {
                           <td className="px-4 py-2.5" onClick={(ev) => ev.stopPropagation()}>
                             <input
                               type="checkbox"
-                              disabled={e.status !== "pending" || !e.punched_out}
+                              disabled={e.status !== "pending" || !e.punched_out || needsReview(e)}
                               checked={selected.has(e.id)}
                               onChange={(ev) => setSelected((s) => { const n = new Set(s); if (ev.target.checked) n.add(e.id); else n.delete(e.id); return n; })}
                               aria-label={`Velg ${emp(e.employee_id)?.name} ${e.work_date}`}
@@ -217,11 +232,17 @@ export function TimesheetsView(props: {
                           <td className="px-3 py-2.5 text-muted">{role(e.staff_role_id)}</td>
                           <td className="px-3 py-2.5 tabular">{e.planned_start ? `${osloTime(e.planned_start)}–${osloTime(e.planned_end!)}` : "–"}</td>
                           <td className="px-3 py-2.5 tabular">
-                            {e.punched_in ? `${osloTime(e.punched_in)}–${e.punched_out ? osloTime(e.punched_out) : "…"}` : "–"}
+                            {e.actual_in || e.punched_in
+                              ? `${osloTime((e.actual_in ?? e.punched_in)!)}–${e.actual_out ?? (e.flags?.length ? null : e.punched_out) ? osloTime((e.actual_out ?? e.punched_out)!) : "…"}`
+                              : "–"}
+                            {e.punched_in && e.actual_in && (e.punched_in !== e.actual_in || (e.punched_out && e.actual_out && e.punched_out !== e.actual_out)) && (
+                              <span className="ml-1.5 text-[11px] text-muted">→ teller {osloTime(e.punched_in)}–{e.punched_out ? osloTime(e.punched_out) : "?"}</span>
+                            )}
                             {dev && <span className="ml-2 inline-flex items-center gap-1 text-warn-fg"><AlertTriangle className="size-3.5" />{dev}</span>}
+                            {needsReview(e) && <ReviewButtons e={e} onEdit={() => setEditing(e)} />}
                           </td>
                           <td className="px-3 py-2.5 tabular">{gross !== null ? formatHM(gross) : "–"}</td>
-                          <td className="px-3 py-2.5 font-medium text-ink tabular">{formatHM(e.paid_minutes)}</td>
+                          <td className="px-3 py-2.5 font-medium text-ink tabular">{e.flags?.includes("uavklart") ? <Badge tone="warn">Uavklart</Badge> : formatHM(e.paid_minutes)}</td>
                           <td className="px-3 py-2.5 tabular">{e.unpaid_break_minutes ? `${e.unpaid_break_minutes} min` : "–"}</td>
                           <td className="px-3 py-2.5"><Badge tone={STATUS[e.status].tone}>{STATUS[e.status].label}</Badge></td>
                         </tr>
@@ -476,5 +497,40 @@ function GeoBadges({ p }: { p: Punch }) {
       <GeoBadge label="Inn" geo={p.in_geo} distance={p.in_distance_m} accuracy={p.in_accuracy_m} />
       <GeoBadge label="Ut" geo={p.out_geo} distance={p.out_distance_m} accuracy={p.out_accuracy_m} />
     </div>
+  );
+}
+
+/** Valg for merkede rader. Klikk stopper her, så raden ikke åpnes. */
+function ReviewButtons({ e, onEdit }: { e: Entry; onEdit: () => void }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const f = e.flags ?? [];
+  const act = (a: "faktisk" | "vakttid" | "bekreft") =>
+    start(async () => {
+      const r = await resolveEntry(e.id, a);
+      toast(r.message ?? "", r.ok ? "ok" : "error");
+      if (r.ok) router.refresh();
+    });
+  const btn = "h-7 rounded-lg border border-line bg-card px-2 text-[12px] font-medium text-ink hover:bg-card-muted disabled:opacity-50";
+  return (
+    <span className="mt-1.5 flex flex-wrap gap-1.5" onClick={(ev) => ev.stopPropagation()}>
+      {f.includes("uavklart") ? (
+        <button type="button" className={btn} onClick={onEdit}>Legg inn tid</button>
+      ) : (
+        <>
+          {f.includes("mangler_ut") && !f.includes("tidlig_inn") && !f.includes("sen_ut") && (
+            <button type="button" className={btn} disabled={pending} onClick={() => act("bekreft")}>Bekreft {e.planned_end ? osloTime(e.planned_end) : ""}</button>
+          )}
+          {(f.includes("tidlig_inn") || f.includes("sen_ut")) && (
+            <>
+              <button type="button" className={btn} disabled={pending} onClick={() => act("faktisk")}>Godkjenn ekstra tid</button>
+              <button type="button" className={btn} disabled={pending} onClick={() => act("vakttid")}>Bruk vakttid</button>
+            </>
+          )}
+          <button type="button" className={btn} onClick={onEdit}>Rett tid</button>
+        </>
+      )}
+      {pending && <Loader2 className="size-4 animate-spin text-muted" />}
+    </span>
   );
 }

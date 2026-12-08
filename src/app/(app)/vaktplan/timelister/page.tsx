@@ -34,7 +34,7 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/vaktp
 
   let q = supabase
     .from("timesheet_entries")
-    .select("id, employee_id, shift_id, punch_id, department_id, staff_role_id, work_date, planned_start, planned_end, punched_in, punched_out, unpaid_break_minutes, paid_minutes, status, note, approved_at")
+    .select("id, employee_id, shift_id, punch_id, department_id, staff_role_id, work_date, planned_start, planned_end, punched_in, punched_out, unpaid_break_minutes, paid_minutes, status, note, approved_at, actual_in, actual_out, flags")
     .eq("location_id", ctx.locationId)
     .gte("work_date", from)
     .lt("work_date", to)

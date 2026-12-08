@@ -24,11 +24,22 @@ export async function approveEntries(ids: string[]): Promise<Result> {
     .in("id", ids)
     .eq("status", "pending")
     .not("punched_out", "is", null)
+    .filter("flags", "eq", "{}")
     .select("id");
   if (error) return { ok: false, message: "Kunne ikke godkjenne." };
   refresh();
   const skipped = ids.length - (data?.length ?? 0);
-  return { ok: true, message: `${data?.length ?? 0} godkjent${skipped ? ` · ${skipped} hoppet over (mangler utstempling eller er allerede godkjent)` : ""}.` };
+  return { ok: true, message: `${data?.length ?? 0} godkjent${skipped ? ` · ${skipped} hoppet over (må avklares først eller er allerede godkjent)` : ""}.` };
+}
+
+/** Leder tar stilling til en merket rad: godkjenn faktisk tid, bruk vakttid, eller bekreft foreslått utstempling. */
+export async function resolveEntry(id: string, action: "faktisk" | "vakttid" | "bekreft"): Promise<Result> {
+  const c = await ctx();
+  if (!c) return { ok: false, message: "Ingen tilgang." };
+  const { error } = await c.supabase.rpc("resolve_timesheet_entry", { p_id: id, p_action: action });
+  if (error) return { ok: false, message: error.message.includes("mangler tid") ? "Raden mangler tid. Trykk på raden og legg inn tiden." : "Kunne ikke lagre." };
+  refresh();
+  return { ok: true, message: action === "faktisk" ? "Ekstra tid er godkjent. Raden kan nå godkjennes." : action === "bekreft" ? "Utstemplingen er bekreftet." : "Vakttiden brukes." };
 }
 
 export async function updateEntry(id: string, input: { punched_in: string; punched_out: string; unpaid_break_minutes: number; note: string }): Promise<Result> {
@@ -39,14 +50,23 @@ export async function updateEntry(id: string, input: { punched_in: string; punch
   if (input.unpaid_break_minutes < 0 || input.unpaid_break_minutes >= gross) return { ok: false, message: "Ugyldig pause." };
   const { error } = await c.supabase
     .from("timesheet_entries")
-    .update({ punched_in: input.punched_in, punched_out: input.punched_out, unpaid_break_minutes: input.unpaid_break_minutes, paid_minutes: gross - input.unpaid_break_minutes, note: input.note || "Rettet av leder", status: "pending" })
+    .update({
+      punched_in: input.punched_in,
+      punched_out: input.punched_out,
+      unpaid_break_minutes: input.unpaid_break_minutes,
+      paid_minutes: gross - input.unpaid_break_minutes,
+      note: input.note || "Rettet av leder",
+      status: "pending",
+      flags: [],
+      reviewed_by: c.userId,
+      reviewed_at: new Date().toISOString(),
+    })
     .eq("id", id)
     .neq("status", "transferred");
   if (error) return { ok: false, message: "Kunne ikke lagre." };
-  // Løs eventuelle åpne avvik på samme stempling
+  // Faktiske stempletider beholdes uendret; bare timelisten rettes. Løs eventuelle åpne avvik på samme stempling.
   const { data: e } = await c.supabase.from("timesheet_entries").select("punch_id").eq("id", id).single();
   if (e?.punch_id) {
-    await c.supabase.from("punches").update({ punched_in_at: input.punched_in, punched_out_at: input.punched_out, break_minutes: input.unpaid_break_minutes }).eq("id", e.punch_id);
     await c.supabase.from("deviations").update({ is_resolved: true, resolved_by: c.userId, resolved_at: new Date().toISOString() }).eq("punch_id", e.punch_id).eq("is_resolved", false);
   }
   refresh();

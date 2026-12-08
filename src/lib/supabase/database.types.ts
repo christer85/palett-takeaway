@@ -3270,6 +3270,7 @@ export type Database = {
           in_distance_m: number | null
           in_geo: string | null
           location_id: string
+          missing_out: boolean
           out_accuracy_m: number | null
           out_distance_m: number | null
           out_geo: string | null
@@ -3291,6 +3292,7 @@ export type Database = {
           in_distance_m?: number | null
           in_geo?: string | null
           location_id: string
+          missing_out?: boolean
           out_accuracy_m?: number | null
           out_distance_m?: number | null
           out_geo?: string | null
@@ -3311,6 +3313,7 @@ export type Database = {
           in_distance_m?: number | null
           in_geo?: string | null
           location_id?: string
+          missing_out?: boolean
           out_accuracy_m?: number | null
           out_distance_m?: number | null
           out_geo?: string | null
@@ -4788,12 +4791,15 @@ export type Database = {
       }
       timesheet_entries: {
         Row: {
+          actual_in: string | null
+          actual_out: string | null
           approved_at: string | null
           approved_by: string | null
           created_at: string
           department_id: string | null
           employee_id: string
           export_id: string | null
+          flags: string[]
           id: string
           location_id: string
           note: string | null
@@ -4803,6 +4809,8 @@ export type Database = {
           punch_id: string | null
           punched_in: string | null
           punched_out: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
           shift_id: string | null
           staff_role_id: string | null
           status: Database["public"]["Enums"]["timesheet_status"]
@@ -4812,12 +4820,15 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          actual_in?: string | null
+          actual_out?: string | null
           approved_at?: string | null
           approved_by?: string | null
           created_at?: string
           department_id?: string | null
           employee_id: string
           export_id?: string | null
+          flags?: string[]
           id?: string
           location_id: string
           note?: string | null
@@ -4827,6 +4838,8 @@ export type Database = {
           punch_id?: string | null
           punched_in?: string | null
           punched_out?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           shift_id?: string | null
           staff_role_id?: string | null
           status?: Database["public"]["Enums"]["timesheet_status"]
@@ -4835,12 +4848,15 @@ export type Database = {
           work_date: string
         }
         Update: {
+          actual_in?: string | null
+          actual_out?: string | null
           approved_at?: string | null
           approved_by?: string | null
           created_at?: string
           department_id?: string | null
           employee_id?: string
           export_id?: string | null
+          flags?: string[]
           id?: string
           location_id?: string
           note?: string | null
@@ -4850,6 +4866,8 @@ export type Database = {
           punch_id?: string | null
           punched_in?: string | null
           punched_out?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           shift_id?: string | null
           staff_role_id?: string | null
           status?: Database["public"]["Enums"]["timesheet_status"]
@@ -4898,6 +4916,13 @@ export type Database = {
             columns: ["punch_id"]
             isOneToOne: false
             referencedRelation: "punches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timesheet_entries_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
           {
@@ -5179,6 +5204,10 @@ export type Database = {
       }
       reorder_categories: { Args: { ids: string[] }; Returns: undefined }
       reorder_products: { Args: { ids: string[] }; Returns: undefined }
+      resolve_timesheet_entry: {
+        Args: { p_action: string; p_id: string }
+        Returns: undefined
+      }
       sales_stats: {
         Args: {
           loc: string

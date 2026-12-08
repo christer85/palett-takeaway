@@ -46,7 +46,17 @@ export async function togglePunch(position?: GeoInput | null): Promise<Result & 
   );
   const note = !geo ? "" : geo.geo === "ok" ? "" : geo.geo === "utenfor" ? ` Merk: du var ${formatDistance(geo.distance)} fra butikken, så lederen ser at stemplingen er utenfor området.` : " Merk: posisjonen kunne ikke hentes, så lederen ser stemplingen som «uten posisjon».";
 
-  const { data: open } = await m.supabase.from("punches").select("id, punched_in_at").eq("employee_id", m.emp.id).is("punched_out_at", null).order("punched_in_at", { ascending: false }).limit(1).maybeSingle();
+  // Bare dagens åpne stempling teller; glemte stemplinger fra tidligere dager lukkes automatisk etter midnatt
+  const { data: open } = await m.supabase
+    .from("punches")
+    .select("id, punched_in_at")
+    .eq("employee_id", m.emp.id)
+    .is("punched_out_at", null)
+    .eq("missing_out", false)
+    .gte("punched_in_at", osloIso(osloDateString(now), "00:00"))
+    .order("punched_in_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
   if (open) {
     const { error } = await m.supabase
       .from("punches")

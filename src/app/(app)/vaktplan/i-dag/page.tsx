@@ -121,8 +121,14 @@ export default async function TodayPage() {
                       x.shift_id === s.id ||
                       (x.employee_id === s.employee_id && !x.shift_id),
                   );
+                  const away = (absent.data ?? []).find(
+                    (a) => a.employee_id === s.employee_id,
+                  );
                   const late =
-                    !p && s.employee_id && new Date(s.starts_at) < new Date();
+                    !p &&
+                    !away &&
+                    s.employee_id &&
+                    new Date(s.starts_at) < new Date();
                   const dep = ctx.departments.find(
                     (d) => d.id === s.department_id,
                   );
@@ -172,6 +178,11 @@ export default async function TodayPage() {
                               <Badge tone="off">Uten posisjon</Badge>
                             )}
                         </span>
+                      ) : away ? (
+                        <Badge tone="off">
+                          {ABS[away.kind]}
+                          {away.status === "pending" && " (venter)"}
+                        </Badge>
                       ) : late ? (
                         <Badge tone="crit">Ikke stemplet inn</Badge>
                       ) : !s.employee_id ? (

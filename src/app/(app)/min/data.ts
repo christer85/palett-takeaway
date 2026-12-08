@@ -18,7 +18,7 @@ export async function getMyPage() {
   const [shifts, open, punch, reqs, incoming, news, avail, abs, bal] = await Promise.all([
     supabase.from("shifts").select("id, starts_at, ends_at, break_minutes, staff_role_id, department_id, note").eq("employee_id", me.id).eq("is_published", true).gte("ends_at", from).lt("starts_at", to).order("starts_at"),
     supabase.from("shifts").select("id, starts_at, ends_at, staff_role_id, department_id").is("employee_id", null).eq("is_published", true).gte("starts_at", from).lt("starts_at", to).order("starts_at"),
-    supabase.from("punches").select("id, punched_in_at").eq("employee_id", me.id).is("punched_out_at", null).maybeSingle(),
+    supabase.from("punches").select("id, punched_in_at").eq("employee_id", me.id).is("punched_out_at", null).eq("missing_out", false).gte("punched_in_at", toUtc(today)).order("punched_in_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("requests").select("id, kind, status, shift_id, target_employee_id, starts_on, ends_on, created_at, payload").eq("employee_id", me.id).order("created_at", { ascending: false }).limit(10),
     supabase.from("requests").select("id, employee_id, shift_id, message, payload, shifts (starts_at, ends_at)").eq("target_employee_id", me.id).eq("status", "pending"),
     supabase.from("news_posts").select("id, title, body, is_pinned, published_at, department_id").eq("location_id", ctx.locationId).order("is_pinned", { ascending: false }).order("published_at", { ascending: false }).limit(5),
