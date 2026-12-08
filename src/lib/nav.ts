@@ -286,6 +286,7 @@ export const EMPLOYEE_PAGES = new Set<string>([
   "/min",
   "/min/tilgjengelighet",
   "/min/fravaer",
+  "/min/vaktplan",
   "/salg/ordrer",
   "/salg/pagaende",
   "/lager/oversikt",

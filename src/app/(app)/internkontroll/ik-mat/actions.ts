@@ -116,6 +116,8 @@ export async function logCleaning(checklistId: string, itemsDone: string[], comm
     .insert({ location_id: c.loc, checklist_id: checklistId, items_done: done, comment: clean(comment, 1000), created_by: c.userId });
   if (error) return fail("Kunne ikke lagre renholdet.");
   refresh();
+  revalidatePath("/min", "layout");
+  revalidatePath("/vaktplan/i-dag");
   return { ok: true, message: done.length === valid.size ? "Renholdet er registrert. Bra jobba!" : "Renholdet er registrert med kommentar." };
 }
 
@@ -153,7 +155,7 @@ export async function saveUnit(input: UnitInput): Promise<Result> {
   return { ok: true, message: input.id ? "Enheten er lagret." : "Enheten er lagt til." };
 }
 
-export type ChecklistInput = { id?: string; name: string; area: string; frequency: Freq; items: string[]; is_active: boolean };
+export type ChecklistInput = { id?: string; name: string; area: string; frequency: Freq; items: string[]; is_active: boolean; timing: "apning" | "stenging" | null };
 
 export async function saveChecklist(input: ChecklistInput): Promise<Result> {
   const c = await ctx();
@@ -163,7 +165,9 @@ export async function saveChecklist(input: ChecklistInput): Promise<Result> {
   const items = input.items.map((i) => i.trim().slice(0, 200)).filter(Boolean).slice(0, 40);
   if (!items.length) return fail("Legg til minst ett punkt.");
   if (new Set(items).size !== items.length) return fail("To punkter har samme tekst.");
-  const row = { name, area: clean(input.area, 200), frequency: input.frequency, items, is_active: input.is_active };
+  const timing = input.timing === "apning" || input.timing === "stenging" ? input.timing : null;
+  // Åpnings- og stengelister tas hver dag
+  const row = { name, area: clean(input.area, 200), frequency: timing ? ("daglig" as const) : input.frequency, items, is_active: input.is_active, timing };
   const { error } = input.id
     ? await c.supabase.from("ik_cleaning_checklists").update(row).eq("id", input.id).eq("location_id", c.loc)
     : await c.supabase.from("ik_cleaning_checklists").insert({ ...row, location_id: c.loc, created_by: c.userId, sort_order: 99 });

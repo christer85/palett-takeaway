@@ -17,7 +17,7 @@ import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
 import { archiveSetup, logCleaning, removeLog, saveChecklist } from "./actions";
-import { FREQ, type Checklist, type CleaningLog, type Freq } from "./types";
+import { FREQ, TIMING, type Checklist, type CleaningLog, type Freq, type Timing } from "./types";
 
 /** Første dato i inneværende periode for en hyppighet (Oslo-dato) */
 function periodStart(freq: Freq, today: string) {
@@ -66,7 +66,7 @@ export function CleaningPanel({ isManager, checklists, logs, names }: { isManage
                   <span className="font-semibold">{l.name}</span>
                   {doneNow ? <Badge tone="ok"><CheckCircle2 className="size-3" /> Utført</Badge> : <Badge tone="warn"><Clock className="size-3" /> Skal gjøres</Badge>}
                 </div>
-                <p className="mt-0.5 text-[12px] text-muted">{FREQ[l.frequency]}{l.area && ` · ${l.area}`} · {l.items.length} punkter</p>
+                <p className="mt-0.5 text-[12px] text-muted">{l.timing ? TIMING[l.timing] : FREQ[l.frequency]}{l.area && ` · ${l.area}`} · {l.items.length} punkter</p>
                 <p className="mt-3 text-[12px] text-muted">{last ? `Sist: ${ikDateTime(last.done_at)} · ${names[last.created_by ?? ""] ?? ""}` : "Ikke utført siste 30 dager"}</p>
               </button>
             );
@@ -111,7 +111,7 @@ export function CleaningPanel({ isManager, checklists, logs, names }: { isManage
   );
 }
 
-function DoChecklist({ list, onClose }: { list: Checklist; onClose: () => void }) {
+export function DoChecklist({ list, onClose }: { list: Checklist; onClose: () => void }) {
   const router = useRouter();
   const [done, setDone] = useState<string[]>([]);
   const [comment, setComment] = useState("");
@@ -120,7 +120,7 @@ function DoChecklist({ list, onClose }: { list: Checklist; onClose: () => void }
   const toggle = (i: string) => setDone((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]));
 
   return (
-    <Sheet open onClose={onClose} title={list.name} subtitle={`${FREQ[list.frequency]}${list.area ? ` · ${list.area}` : ""}`}
+    <Sheet open onClose={onClose} title={list.name} subtitle={`${list.timing ? TIMING[list.timing] : FREQ[list.frequency]}${list.area ? ` · ${list.area}` : ""}`}
       footer={<>
         <Button onClick={onClose} className="h-11 flex-1 sm:flex-none">Avbryt</Button>
         <Button variant="primary" className="h-11 flex-1 sm:ml-auto sm:flex-none" disabled={pending || !done.length}
@@ -166,7 +166,7 @@ function ChecklistsSheet({ checklists, onClose }: { checklists: Checklist[]; onC
               <li key={l.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className={cn("text-sm font-medium", !l.is_active && "text-muted line-through")}>{l.name}</p>
-                  <p className="text-[12px] text-muted">{FREQ[l.frequency]} · {l.items.length} punkter</p>
+                  <p className="text-[12px] text-muted">{l.timing ? TIMING[l.timing] : FREQ[l.frequency]} · {l.items.length} punkter</p>
                 </div>
                 <Button variant="ghost" className="px-2" aria-label={`Rediger ${l.name}`} onClick={() => setEdit(l)}><Pencil className="size-4" /></Button>
               </li>
@@ -184,6 +184,7 @@ function ChecklistForm({ list, onDone }: { list: Checklist | null; onDone: () =>
   const [name, setName] = useState(list?.name ?? "");
   const [area, setArea] = useState(list?.area ?? "");
   const [freq, setFreq] = useState<Freq>(list?.frequency ?? "daglig");
+  const [timing, setTiming] = useState<Timing>(list?.timing ?? null);
   const [items, setItems] = useState<string[]>(list?.items.length ? list.items : [""]);
   const [active, setActive] = useState(list?.is_active ?? true);
   const [confirm, setConfirm] = useState(false);
@@ -203,10 +204,23 @@ function ChecklistForm({ list, onDone }: { list: Checklist | null; onDone: () =>
         </div>
         <div>
           <label htmlFor="c-freq" className={label}>Hyppighet</label>
-          <select id="c-freq" className={inputClass} value={freq} onChange={(e) => setFreq(e.target.value as Freq)}>
+          <select id="c-freq" className={inputClass} value={timing ? "daglig" : freq} disabled={!!timing} onChange={(e) => setFreq(e.target.value as Freq)}>
             {(Object.keys(FREQ) as Freq[]).map((f) => <option key={f} value={f}>{FREQ[f]}</option>)}
           </select>
         </div>
+      </div>
+      <div>
+        <label htmlFor="c-timing" className={label}>Når</label>
+        <select id="c-timing" className={inputClass} value={timing ?? ""} onChange={(e) => setTiming((e.target.value || null) as Timing)}>
+          <option value="">Når som helst</option>
+          <option value="apning">Ved åpning</option>
+          <option value="stenging">Ved stenging</option>
+        </select>
+        {timing && (
+          <p className="mt-1.5 text-[12px] text-muted">
+            Tas hver dag. Vises på Min side for de som jobber. Ledere får varsel hvis den ikke er tatt én time etter {timing === "apning" ? "første" : "siste"} vakt.
+          </p>
+        )}
       </div>
       <div>
         <span className={label}>Punkter</span>
@@ -226,7 +240,7 @@ function ChecklistForm({ list, onDone }: { list: Checklist | null; onDone: () =>
         {list && <Button variant="ghost" className="text-crit-fg" onClick={() => setConfirm(true)}><Trash2 className="size-4" /> Fjern</Button>}
         <Button className="ml-auto" onClick={onDone}>Tilbake</Button>
         <Button variant="primary" disabled={pending}
-          onClick={() => start(async () => { const r = await saveChecklist({ id: list?.id, name, area, frequency: freq, items, is_active: active }); toast(r.message, r.ok ? "ok" : "error"); if (r.ok) { router.refresh(); onDone(); } })}>
+          onClick={() => start(async () => { const r = await saveChecklist({ id: list?.id, name, area, frequency: freq, items, is_active: active, timing }); toast(r.message, r.ok ? "ok" : "error"); if (r.ok) { router.refresh(); onDone(); } })}>
           {pending && <Loader2 className="size-4 animate-spin" />} Lagre
         </Button>
       </div>

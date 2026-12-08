@@ -7,6 +7,7 @@ export const NOTIFICATION_KINDS = [
   { kind: "wheel_due", label: "Årshjul", text: "Oppgaver som forfaller, er forfalt, og påminnelser før frist.", managerHint: false },
   { kind: "cert_expiring", label: "Kurs og sertifikater", text: "30 dager før de går ut, og når de har gått ut.", managerHint: false },
   { kind: "vaktplan", label: "Vaktplan", text: "Ny vaktplan, vaktbytter og svar på forespørsler.", managerHint: false },
+  { kind: "sjekkliste", label: "Åpning og stenging", text: "Når åpnings- eller stengelisten ikke er tatt én time etter første eller siste vakt.", managerHint: true },
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]["kind"];

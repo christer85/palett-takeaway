@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Lock, Megaphone, Plane, Timer } from "lucide-react";
+import { ArrowRight, CheckCircle2, ClipboardList, Lock, Megaphone, Plane, Timer } from "lucide-react";
 import { getPrefs } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { getStaffContext } from "@/lib/data/staff";
@@ -37,7 +37,7 @@ export default async function TodayPage() {
   const store = await getStore(ctx.locationId);
   const supabase = await createClient();
   const today = osloDateString();
-  const [shifts, punches, absent, periods, requests, news] = await Promise.all([
+  const [shifts, punches, absent, periods, requests, news, lists, logs] = await Promise.all([
     supabase
       .from("shifts")
       .select(
@@ -78,6 +78,21 @@ export default async function TodayPage() {
       .eq("location_id", ctx.locationId)
       .order("published_at", { ascending: false })
       .limit(2),
+    supabase
+      .from("ik_cleaning_checklists")
+      .select("id, name, timing")
+      .eq("location_id", ctx.locationId)
+      .not("timing", "is", null)
+      .eq("is_active", true)
+      .is("deleted_at", null)
+      .order("timing"),
+    supabase
+      .from("ik_cleaning_logs")
+      .select("checklist_id, done_at, created_by")
+      .eq("location_id", ctx.locationId)
+      .is("deleted_at", null)
+      .gte("done_at", toUtc(today))
+      .order("done_at", { ascending: false }),
   ]);
   const name = (id: string | null) =>
     ctx.employees.find((e) => e.id === id)?.name ?? "Ledig vakt";
@@ -228,6 +243,30 @@ export default async function TodayPage() {
           </Card>
 
           <div className="space-y-4">
+            {(lists.data ?? []).length > 0 && (
+              <Card>
+                <CardTitle>Åpning og stenging</CardTitle>
+                <ul className="mt-3 space-y-2 text-sm">
+                  {lists.data!.map((l) => {
+                    const done = (logs.data ?? []).find((g) => g.checklist_id === l.id);
+                    return (
+                      <li key={l.id} className="flex items-center gap-2">
+                        <ClipboardList className="size-4 shrink-0 text-muted" />
+                        <span className="min-w-0 flex-1 truncate text-ink">{l.name}</span>
+                        {done ? (
+                          <Badge tone="ok"><CheckCircle2 className="size-3" /> {osloTime(done.done_at)}</Badge>
+                        ) : (
+                          <Badge tone="warn">Ikke tatt</Badge>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <Link href="/internkontroll/ik-mat?fane=renhold" className="mt-3 inline-flex items-center gap-1 text-[13px] text-accent hover:underline">
+                  Til IK-Mat <ArrowRight className="size-3.5" />
+                </Link>
+              </Card>
+            )}
             <Card>
               <CardTitle>Lønn på Palett</CardTitle>
               <ul className="mt-4 space-y-3">

@@ -171,3 +171,15 @@ export async function savePushSubscription(sub: { endpoint: string; p256dh: stri
   const { error } = await supabase.from("push_subscriptions").upsert(sub, { onConflict: "endpoint" });
   return error ? fail("Kunne ikke slå på varsler.") : { ok: true, message: "Varsler er slått på." };
 }
+
+/** Ansatt bekrefter at nyheten er lest. */
+export async function markNewsRead(newsId: string): Promise<Result> {
+  const { current, userId } = await getAccess();
+  if (!current || !userId) return fail("Du er ikke logget inn.");
+  const supabase = await createClient();
+  const { error } = await supabase.from("news_reads").upsert({ news_id: newsId, location_id: current.id, user_id: userId }, { onConflict: "news_id,user_id", ignoreDuplicates: true });
+  if (error) return fail("Kunne ikke lagre.");
+  revalidatePath("/min", "layout");
+  revalidatePath("/vaktplan/nyheter");
+  return { ok: true, message: "Takk!" };
+}

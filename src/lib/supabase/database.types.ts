@@ -1261,6 +1261,7 @@ export type Database = {
           location_id: string
           name: string
           sort_order: number
+          timing: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -1276,6 +1277,7 @@ export type Database = {
           location_id: string
           name: string
           sort_order?: number
+          timing?: string | null
           updated_at?: string
         }
         Update: {
@@ -1290,6 +1292,7 @@ export type Database = {
           location_id?: string
           name?: string
           sort_order?: number
+          timing?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -2505,6 +2508,50 @@ export type Database = {
             columns: ["location_id"]
             isOneToOne: false
             referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      news_reads: {
+        Row: {
+          location_id: string
+          news_id: string
+          read_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          location_id: string
+          news_id: string
+          read_at?: string
+          user_id?: string
+        }
+        Update: {
+          location_id?: string
+          news_id?: string
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "news_reads_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "news_reads_news_id_fkey"
+            columns: ["news_id"]
+            isOneToOne: false
+            referencedRelation: "news_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "news_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]

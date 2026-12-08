@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, CalendarOff, Plane } from "lucide-react";
+import { CalendarDays, CalendarOff, Plane, Users } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
 const TABS = [
   { href: "/min", label: "Min plan", icon: CalendarDays },
+  { href: "/min/vaktplan", label: "Avdelingen", icon: Users },
   { href: "/min/tilgjengelighet", label: "Tilgjengelighet", icon: CalendarOff },
   { href: "/min/fravaer", label: "Ferie og fravær", icon: Plane },
 ];

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Megaphone, Pin, Plus, Trash2 } from "lucide-react";
+import { Check, Megaphone, Pin, Plus, Trash2 } from "lucide-react";
 import type { StaffContext } from "@/lib/data/staff";
 import { formatDayLong } from "@/lib/format";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -19,10 +19,13 @@ import { deleteNews, saveNews } from "../admin-actions";
 
 type News = { id: string; title: string; body: string; department_id: string | null; is_pinned: boolean; published_at: string };
 
-export function NewsAdmin({ crumbs, ctx, news }: { crumbs: string[]; ctx: StaffContext; news: News[] }) {
+export function NewsAdmin({ crumbs, ctx, news, reads }: { crumbs: string[]; ctx: StaffContext; news: News[]; reads: { news_id: string; user_id: string }[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [edit, setEdit] = useState<Partial<News> | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  // Mottakere: aktive ansatte med innlogging, i avdelingen (eller alle)
+  const audience = (n: News) => ctx.employees.filter((e) => e.is_active && e.user_id && (!n.department_id || e.departments.includes(n.department_id)));
   const dep = (id: string | null) => (id ? ctx.departments.find((d) => d.id === id)?.name : "Alle");
   const run = (fn: () => Promise<{ ok: boolean; message?: string }>) => start(async () => { const r = await fn(); toast(r.message ?? "", r.ok ? "ok" : "error"); if (r.ok) { setEdit(null); router.refresh(); } });
 
@@ -40,6 +43,27 @@ export function NewsAdmin({ crumbs, ctx, news }: { crumbs: string[]; ctx: StaffC
                   <p className="flex items-center gap-2 font-semibold text-ink">{n.is_pinned && <Pin className="size-4 text-accent" />}{n.title}</p>
                   <p className="mt-1 text-sm whitespace-pre-line text-muted">{n.body}</p>
                   <p className="mt-2 flex items-center gap-2 text-[12px] text-muted"><Badge tone="off" dot={false}>{dep(n.department_id)}</Badge>{formatDayLong(new Date(n.published_at))}</p>
+                  {ctx.canPlan && (() => {
+                    const who = audience(n);
+                    const readIds = new Set(reads.filter((r) => r.news_id === n.id).map((r) => r.user_id));
+                    const done = who.filter((e) => readIds.has(e.user_id!));
+                    const missing = who.filter((e) => !readIds.has(e.user_id!));
+                    if (!who.length) return null;
+                    return (
+                      <div className="mt-2 text-[13px]">
+                        <button type="button" onClick={() => setOpen(open === n.id ? null : n.id)} className="inline-flex items-center gap-1.5 font-medium text-ink hover:underline" aria-expanded={open === n.id}>
+                          <Check className={cn("size-4", missing.length ? "text-muted" : "text-ok-fg")} />
+                          Lest av {done.length} av {who.length}
+                        </button>
+                        {open === n.id && (
+                          <div className="mt-1.5 space-y-1 text-muted">
+                            {missing.length > 0 && <p><span className="font-medium text-warn-fg">Ikke lest:</span> {missing.map((e) => e.name).join(", ")}</p>}
+                            {done.length > 0 && <p><span className="font-medium text-ok-fg">Lest:</span> {done.map((e) => e.name).join(", ")}</p>}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
                 {ctx.canPlan && (
                   <div className="flex gap-1">

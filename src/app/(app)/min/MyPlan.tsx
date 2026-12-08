@@ -2,7 +2,9 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Clock, Loader2, MapPin, Megaphone, Pin, Repeat, UserX } from "lucide-react";
+import { Check, CheckCircle2, ClipboardList, Clock, Loader2, MapPin, Megaphone, Pin, Repeat, UserX } from "lucide-react";
+import { DoChecklist } from "@/app/(app)/internkontroll/ik-mat/CleaningPanel";
+import type { Checklist } from "@/app/(app)/internkontroll/ik-mat/types";
 import type { MyPage } from "./data";
 import { formatDayLong, osloDateString } from "@/lib/format";
 import { formatHM, formatHours, minutes, osloDate, osloTime } from "@/lib/time";
@@ -15,7 +17,7 @@ import { Modal } from "@/components/ui/Modal";
 import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
-import { answerSwap, requestSwap, togglePunch } from "./actions";
+import { answerSwap, markNewsRead, requestSwap, togglePunch } from "./actions";
 import { getPosition } from "@/lib/geo";
 import { PushToggle } from "@/components/shell/PushToggle";
 
@@ -24,6 +26,7 @@ export function MyPlan({ data }: { data: MyPage }) {
   const [pending, start] = useTransition();
   const [locating, setLocating] = useState(false);
   const [swap, setSwap] = useState<MyPage["shifts"][number] | null>(null);
+  const [doing, setDoing] = useState<Checklist | null>(null);
   const { ctx, me } = data;
   const role = (id: string | null) => ctx.roles.find((r) => r.id === id)?.name ?? "";
   const dep = (id: string | null) => ctx.departments.find((d) => d.id === id);
@@ -74,6 +77,34 @@ export function MyPlan({ data }: { data: MyPage }) {
             } else run(() => togglePunch());
           }}
         />
+
+        {data.checklists.length > 0 && (
+          <Card>
+            <CardTitle>Åpning og stenging i dag</CardTitle>
+            <ul className="mt-3 space-y-2">
+              {data.checklists.map((l) => (
+                <li key={l.id}>
+                  <button
+                    type="button"
+                    onClick={() => setDoing(l)}
+                    className={cn("flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left", l.doneAt ? "border-line" : "border-warn-fg/60 hover:bg-card-muted")}
+                  >
+                    <ClipboardList className="size-5 shrink-0 text-muted" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-ink">{l.name}</span>
+                      <span className="block text-[12px] text-muted">{l.timing === "apning" ? "Ved åpning" : "Ved stenging"} · {l.items.length} punkter</span>
+                    </span>
+                    {l.doneAt ? (
+                      <Badge tone="ok"><CheckCircle2 className="size-3" /> Tatt {osloTime(l.doneAt)}</Badge>
+                    ) : (
+                      <Badge tone="warn">Ikke tatt</Badge>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
 
         {data.incoming.length > 0 && (
           <Card className="border-warn-fg/40 bg-warn-bg/40">
@@ -160,15 +191,25 @@ export function MyPlan({ data }: { data: MyPage }) {
           <Card>
             <CardTitle>Nyheter</CardTitle>
             <ul className="mt-3 space-y-4">
-              {data.news.map((n) => (
-                <li key={n.id}>
-                  <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-                    {n.is_pinned ? <Pin className="size-3.5 text-accent" /> : <Megaphone className="size-3.5 text-muted" />}
-                    {n.title}
-                  </p>
-                  <p className="mt-0.5 text-sm text-muted">{n.body}</p>
-                </li>
-              ))}
+              {data.news.map((n) => {
+                const read = data.readNews.includes(n.id);
+                return (
+                  <li key={n.id}>
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                      {n.is_pinned ? <Pin className="size-3.5 text-accent" /> : <Megaphone className="size-3.5 text-muted" />}
+                      {n.title}
+                    </p>
+                    <p className="mt-0.5 text-sm whitespace-pre-line text-muted">{n.body}</p>
+                    {read ? (
+                      <p className="mt-1.5 flex items-center gap-1 text-[12px] text-ok-fg"><Check className="size-3.5" /> Lest</p>
+                    ) : (
+                      <Button className="mt-2 h-9" disabled={pending} onClick={() => run(() => markNewsRead(n.id))}>
+                        <Check className="size-4" /> Jeg har lest
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </Card>
         )}
@@ -176,6 +217,7 @@ export function MyPlan({ data }: { data: MyPage }) {
         <PushToggle className="w-full" onLabel="Få varsel om ny vaktplan og bytter" />
       </div>
 
+      {doing && <DoChecklist list={doing} onClose={() => setDoing(null)} />}
       {swap && <SwapDialog shift={swap} data={data} onClose={() => setSwap(null)} onDone={() => { setSwap(null); router.refresh(); }} />}
     </>
   );
