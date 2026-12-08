@@ -27,7 +27,8 @@ export default async function AllergensPage() {
 
   const categoryOrder = new Map(menu.categories.map((c, i) => [c.id, i]));
   const rows: AllergenRow[] = menu.products
-    .filter((p) => p.is_active)
+    // Bare retter (ikke overskrifter), og bare aktive – samme utvalg som tilsynsrapporten
+    .filter((p) => p.is_active && p.kind === "product")
     .sort(
       (a, b) =>
         (categoryOrder.get(a.category_id) ?? 0) -

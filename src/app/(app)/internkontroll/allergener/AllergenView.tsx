@@ -135,16 +135,20 @@ export function AllergenView({
         </div>
 
         {missing.length > 0 && tab === "allergener" && (
-          <div data-print-hide>
-            <Card className="border-warn-fg/30 bg-warn-bg p-4">
+          <div>
+            <Card className="border-crit-fg/40 bg-crit-bg p-4">
               <div className="flex gap-3">
-                <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warn-fg" />
-                <div className="text-sm text-warn-fg">
-                  <p className="font-medium">
+                <AlertTriangle className="mt-0.5 size-5 shrink-0 text-crit-fg" />
+                <div className="text-sm text-crit-fg">
+                  <p className="font-semibold">
                     {missing.length} av {rows.length} retter mangler
-                    allergenregistrering
+                    allergeninformasjon
                   </p>
                   <p className="mt-1">
+                    En rett uten registrerte allergener er ikke trygg for en
+                    gjest med allergi. Svar «vet ikke», og ikke anbefal den.
+                  </p>
+                  <p className="mt-1" data-print-hide>
                     {missing.slice(0, 8).map((r, i) => (
                       <span key={r.id}>
                         {i > 0 && ", "}
@@ -180,6 +184,15 @@ export function AllergenView({
               <p className="mb-2 text-sm font-medium text-ink">
                 Gjesten tåler ikke …
               </p>
+              {missing.length > 0 && (
+                <p className="mb-3 flex gap-2 rounded-xl bg-crit-bg px-3 py-2 text-[13px] text-crit-fg" role="alert">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    <strong>{missing.length} {missing.length === 1 ? "rett mangler" : "retter mangler"} allergeninformasjon og vises aldri her.</strong>{" "}
+                    En rett med manglende informasjon er ikke trygg – heller ikke om den ikke står i listen under.
+                  </span>
+                </p>
+              )}
               <div className="flex flex-wrap gap-1.5">
                 {ALLERGENS.map((a) => {
                   const on = avoid.includes(a.code);
@@ -222,8 +235,7 @@ export function AllergenView({
                   {avoid
                     .map((a) => ALLERGEN_LABEL[a as AllergenCode].toLowerCase())
                     .join(", ")}{" "}
-                  (heller ikke spor). Uregistrerte retter er skjult. Sjekk
-                  alltid tilvalgene.
+                  (heller ikke spor). Sjekk alltid tilvalgene.
                 </p>
               )}
             </Card>
@@ -240,7 +252,9 @@ export function AllergenView({
           </Card>
         ) : byCategory.length === 0 ? (
           <Card className="p-6 text-center text-sm text-muted">
-            Ingen retter passer filteret.
+            {avoid.length > 0 && missing.length === rows.length
+              ? "Ingen retter har registrert allergeninformasjon ennå. Ingen retter kan anbefales."
+              : "Ingen retter passer filteret."}
           </Card>
         ) : tab === "allergener" ? (
           <AllergenMatrix groups={byCategory} canEdit={canEdit} />
@@ -311,7 +325,7 @@ function AllergenMatrix({
                         <span className="font-medium text-ink">{r.name}</span>
                       )}
                       {r.allergens === null && (
-                        <Badge tone="warn">Ikke registrert</Badge>
+                        <Badge tone="crit">Ikke registrert – ikke trygg</Badge>
                       )}
                       {r.allergens?.length === 0 &&
                         r.mayContain.length === 0 && (
