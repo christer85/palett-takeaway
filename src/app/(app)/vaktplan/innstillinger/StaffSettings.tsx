@@ -15,12 +15,14 @@ import { inputClass } from "@/components/forms/Field";
 import { deleteRow, saveGeofence, saveRow, saveStaffSettings, setDepartmentLeaders } from "../admin-actions";
 import { getPosition } from "@/lib/geo";
 import { Switch } from "@/components/ui/Switch";
+import { TimeSelect } from "@/components/forms/TimeSelect";
 
 const TABS = [
   ["generelt", "Generelt"],
   ["lonn", "Lønn"],
   ["stempling", "Stempling"],
-  ["roller", "Roller"],
+  ["funksjoner", "Funksjoner"],
+  ["vakttyper", "Vakttyper"],
   ["avtalemaler", "Avtalemaler"],
   ["avdelinger", "Avdelinger"],
   ["grupper", "Grupper"],
@@ -146,9 +148,10 @@ export function StaffSettings({ crumbs, tab, ctx, wageTypes, templates, leaders 
           </Card>
         )}
 
-        {tab === "roller" && (
+        {tab === "vakttyper" && <ShiftTypes ctx={ctx} ro={ro} run={run} />}
+        {(tab === "funksjoner" || tab === "roller") && (
           <SimpleList
-            title="Roller (funksjoner på vakt)"
+            title="Funksjoner"
             hint="Kokk, Kasse, Sjåfør, Skiftleder – brukes på vakter og for hva den ansatte kan jobbe som."
             rows={ctx.roles.map((r) => ({ id: r.id, name: r.name, color: r.color, tripletex_wage_code: r.tripletex_wage_code ?? "" }))}
             fields={[{ key: "color", label: "Farge", type: "color" }, { key: "tripletex_wage_code", label: "Tripletex-lønnsart" }]}
@@ -402,6 +405,83 @@ function GeofenceCard({ s, ro }: { s: StaffContext["settings"]; ro: boolean }) {
         >
           Lagre
         </Button>
+      )}
+    </Card>
+  );
+}
+
+/** Vakttyper: faste vakter (navn, tid, pause, funksjon) som fyller ut en vakt med ett trykk. */
+function ShiftTypes({ ctx, ro, run }: { ctx: StaffContext; ro: boolean; run: Run }) {
+  const blank = { name: "", start: "10:00", end: "16:00", break_minutes: 30, staff_role_id: "" };
+  const [edit, setEdit] = useState<(typeof blank & { id?: string }) | null>(null);
+  const role = (id: string | null) => ctx.roles.find((r) => r.id === id)?.name;
+  const save = () => {
+    if (!edit) return;
+    run(() =>
+      saveRow("shift_templates", {
+        ...(edit.id ? { id: edit.id } : {}),
+        name: edit.name.trim(),
+        starts_time: edit.start,
+        ends_time: edit.end,
+        break_minutes: edit.break_minutes,
+        staff_role_id: edit.staff_role_id || null,
+      }),
+    );
+    setEdit(null);
+  };
+  return (
+    <Card>
+      <CardTitle>Vakttyper</CardTitle>
+      <p className="mt-1 text-sm text-muted">Faste vakter, f.eks. «Åpning 08–16» og «Kveld 15–21». Velg vakttype når du legger inn en vakt, så fylles tid, pause og funksjon ut.</p>
+      {ctx.shiftTypes.length > 0 && (
+        <ul className="mt-4 divide-y divide-line rounded-xl border border-line text-sm">
+          {ctx.shiftTypes.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+              <span className="font-medium text-ink">{t.name}</span>
+              <span className="text-muted tabular">
+                {t.start}–{t.end} · {t.break_minutes} min pause{role(t.staff_role_id) ? ` · ${role(t.staff_role_id)}` : ""}
+              </span>
+              {!ro && (
+                <span className="ml-auto flex gap-1">
+                  <Button variant="ghost" className="h-8 px-2 text-[13px]" onClick={() => setEdit({ id: t.id, name: t.name, start: t.start, end: t.end, break_minutes: t.break_minutes, staff_role_id: t.staff_role_id ?? "" })}>Endre</Button>
+                  <button className="rounded-lg p-1.5 text-muted hover:text-crit-fg" onClick={() => run(() => deleteRow("shift_templates", t.id))} aria-label={`Slett ${t.name}`}><Trash2 className="size-4" /></button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!ro && !edit && <Button className="mt-3" onClick={() => setEdit(blank)}><Plus className="size-4" /> Ny vakttype</Button>}
+      {edit && (
+        <div className="mt-4 space-y-3 rounded-2xl bg-card-muted p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm">
+              <span className="mb-1 block font-medium text-ink">Navn</span>
+              <input className={inputClass} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="F.eks. Åpning" autoFocus />
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block font-medium text-ink">Funksjon</span>
+              <select className={inputClass} value={edit.staff_role_id} onChange={(e) => setEdit({ ...edit, staff_role_id: e.target.value })}>
+                <option value="">Ingen (behold det som er valgt)</option>
+                {ctx.roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <TimeSelect value={edit.start} onChange={(x) => setEdit({ ...edit, start: x })} label="Start" />
+            <TimeSelect value={edit.end} onChange={(x) => setEdit({ ...edit, end: x })} label="Slutt" />
+            <label className="text-sm">
+              <span className="mb-1 block font-medium text-ink">Pause</span>
+              <select className={cn(inputClass, "w-24")} value={edit.break_minutes} onChange={(e) => setEdit({ ...edit, break_minutes: Number(e.target.value) })}>
+                {[0, 15, 30, 45, 60].map((m) => <option key={m} value={m}>{m} min</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button onClick={() => setEdit(null)}>Avbryt</Button>
+            <Button variant="primary" disabled={!edit.name.trim() || edit.start === edit.end} onClick={save}>Lagre</Button>
+          </div>
+        </div>
       )}
     </Card>
   );

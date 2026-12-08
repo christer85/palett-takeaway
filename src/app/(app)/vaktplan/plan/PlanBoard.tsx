@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, Copy, LayoutTemplate, Send, Sparkles, UserX } from "lucide-react";
+import { AlertTriangle, CalendarPlus, CheckSquare, ChevronLeft, ChevronRight, Clock, Copy, LayoutTemplate, Send, Sparkles, Tag, Trash2, UserX, X } from "lucide-react";
 import type { StaffContext } from "@/lib/data/staff";
 import type { WeekData } from "@/lib/data/staff";
 import { addDays, formatKr, osloDateString } from "@/lib/format";
@@ -17,7 +17,8 @@ import { Modal } from "@/components/ui/Modal";
 import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
-import { moveShift, publishWeek, copyWeek } from "../actions";
+import { bulkShifts, moveShift, publishWeek, copyWeek, type BulkAction } from "../actions";
+import { TimeSelect } from "@/components/forms/TimeSelect";
 import { ShiftDialog, type ShiftDraft } from "./ShiftDialog";
 import { TemplatesDialog } from "./TemplatesDialog";
 import { AutoplanDialog } from "./AutoplanDialog";
@@ -35,6 +36,10 @@ export function PlanBoard({ ctx, week, monday, departmentId, grouping, crumbs }:
   const [dialog, setDialog] = useState<ShiftDraft | null>(null);
   const [panel, setPanel] = useState<"publish" | "copy" | "templates" | "autoplan" | null>(null);
   const [sel, setSel] = useState<{ r: number; c: number } | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState<null | "time" | "role" | "open" | "delete">(null);
+  const [bulkTime, setBulkTime] = useState({ start: "10:00", end: "16:00", break_minutes: 30, role: "" });
   const altDown = useRef(false);
   const today = osloDateString();
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -74,8 +79,16 @@ export function PlanBoard({ ctx, week, monday, departmentId, grouping, crumbs }:
 
   const inView = (s: PlanShift) => (departmentId ? s.department_id === departmentId : !s.department_id || ctx.managedDepartments.includes(s.department_id));
   const weekShifts = shifts.filter((s) => inView(s) && osloDate(s.starts_at) >= monday && osloDate(s.starts_at) < addDays(monday, 7));
-  const drafts = weekShifts.filter((s) => !s.is_published).length;
-  const aml = useMemo(() => checkAml(shifts, monday, ctx.settings), [shifts, monday, ctx.settings]);
+  // Vakter som slettes ved publisering vises, men telles ikke med
+  const active = weekShifts.filter((s) => !s.deleted);
+  const newCount = weekShifts.filter((s) => !s.is_published).length;
+  const changedCount = weekShifts.filter((s) => s.is_published && s.changed).length;
+  const drafts = newCount + changedCount;
+  const liveShifts = useMemo(() => shifts.filter((s) => !s.deleted), [shifts]);
+  const aml = useMemo(() => checkAml(liveShifts, monday, ctx.settings), [liveShifts, monday, ctx.settings]);
+  // Arbeidsmiljøloven § 10-3: arbeidsplanen skal være kjent minst 14 dager før
+  const limit = addDays(today, 14);
+  const shortNotice = weekShifts.filter((s) => (!s.is_published || s.changed) && (osloDate(s.starts_at) < limit || (s.original && osloDate(s.original.starts_at) < limit))).length;
 
   const visibleEmployees = ctx.employees.filter(
     (e) => (e.is_active && (departmentId ? e.departments.includes(departmentId) : e.departments.some((d) => ctx.managedDepartments.includes(d)))) || weekShifts.some((s) => s.employee_id === e.id),
@@ -145,8 +158,30 @@ export function PlanBoard({ ctx, week, monday, departmentId, grouping, crumbs }:
       note: "",
     });
   };
-  const editShift = (s: PlanShift) =>
-    setDialog({ id: s.id, employee_id: s.employee_id, staff_role_id: s.staff_role_id, department_id: s.department_id ?? "", date: osloDate(s.starts_at), start: osloTime(s.starts_at), end: osloTime(s.ends_at), break_minutes: s.break_minutes, note: s.note ?? "", is_published: s.is_published });
+  const editShift = (s: PlanShift) => {
+    if (picking) {
+      setPicked((p) => {
+        const n = new Set(p);
+        if (n.has(s.id)) n.delete(s.id);
+        else n.add(s.id);
+        return n;
+      });
+      return;
+    }
+    setDialog({ id: s.id, employee_id: s.employee_id, staff_role_id: s.staff_role_id, department_id: s.department_id ?? "", date: osloDate(s.starts_at), start: osloTime(s.starts_at), end: osloTime(s.ends_at), break_minutes: s.break_minutes, note: s.note ?? "", is_published: s.is_published, changed: s.changed, deleted: s.deleted, original: s.original });
+  };
+  const stopPicking = () => {
+    setPicking(false);
+    setPicked(new Set());
+    setBulk(null);
+  };
+  const runBulk = (action: BulkAction) =>
+    start(async () => {
+      const r = await bulkShifts([...picked], action);
+      toast(r.message ?? "", r.ok ? "ok" : "error");
+      if (r.ok) stopPicking();
+      router.refresh();
+    });
 
   // Dra-og-slipp (hold Alt/Option for å kopiere)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -155,14 +190,14 @@ export function PlanBoard({ ctx, week, monday, departmentId, grouping, crumbs }:
     const [rowKey, day] = String(e.over.id).split("|");
     const row = rows.find((r) => r.key === rowKey);
     const s = shifts.find((x) => x.id === e.active.id);
-    if (!row || !s || row.kind === "header") return;
+    if (!row || !s || s.deleted || row.kind === "header") return;
     const employeeId = row.kind === "role" ? undefined : (row.employeeId ?? null);
     if (osloDate(s.starts_at) === day && (employeeId === undefined || employeeId === s.employee_id)) return;
     const copy = altDown.current;
     if (!copy) {
       const shiftDays = Math.round((Date.parse(day) - Date.parse(osloDate(s.starts_at))) / 86400000);
       const move = (iso: string) => new Date(new Date(iso).getTime() + shiftDays * 86400000).toISOString();
-      setShifts((list) => list.map((x) => (x.id === s.id ? { ...x, starts_at: move(x.starts_at), ends_at: move(x.ends_at), employee_id: employeeId === undefined ? x.employee_id : employeeId, is_published: false } : x)));
+      setShifts((list) => list.map((x) => (x.id === s.id ? { ...x, starts_at: move(x.starts_at), ends_at: move(x.ends_at), employee_id: employeeId === undefined ? x.employee_id : employeeId, changed: x.is_published ? true : x.changed, original: x.is_published ? (x.original ?? { employee_id: x.employee_id, starts_at: x.starts_at, ends_at: x.ends_at }) : null } : x)));
     }
     const res = await moveShift(s.id, day, employeeId, copy);
     toast(res.message ?? "", res.ok ? "ok" : "error");
@@ -188,12 +223,12 @@ export function PlanBoard({ ctx, week, monday, departmentId, grouping, crumbs }:
     }
   }
 
-  const dayMinutes = (day: string) => weekShifts.filter((s) => osloDate(s.starts_at) === day && s.employee_id).reduce((n, s) => n + paidMinutes(s), 0);
-  const dayCost = (day: string) => laborCost(weekShifts.filter((s) => osloDate(s.starts_at) === day), wage);
-  const weekCost = laborCost(weekShifts, wage);
+  const dayMinutes = (day: string) => active.filter((s) => osloDate(s.starts_at) === day && s.employee_id).reduce((n, s) => n + paidMinutes(s), 0);
+  const dayCost = (day: string) => laborCost(active.filter((s) => osloDate(s.starts_at) === day), wage);
+  const weekCost = laborCost(active, wage);
   const budget = ctx.settings.weekly_labor_budget_ore;
   const budgetTone = !budget ? "off" : weekCost > budget ? "crit" : weekCost > budget * 0.9 ? "warn" : "ok";
-  const openCount = weekShifts.filter((s) => !s.employee_id).length;
+  const openCount = active.filter((s) => !s.employee_id).length;
 
   if (!ctx.canPlan) {
     return (
@@ -251,6 +286,9 @@ export function PlanBoard({ ctx, week, monday, departmentId, grouping, crumbs }:
           </Button>
           <Button variant="ghost" onClick={() => setPanel("copy")}><Copy className="size-4" /> Kopier uke</Button>
           <Button variant="ghost" onClick={() => setPanel("templates")}><LayoutTemplate className="size-4" /> Maler</Button>
+          <Button variant={picking ? "primary" : "ghost"} onClick={() => (picking ? stopPicking() : setPicking(true))} aria-pressed={picking}>
+            <CheckSquare className="size-4" /> {picking ? "Ferdig å velge" : "Velg flere"}
+          </Button>
           <div className="ml-auto flex items-center gap-2 text-[13px]">
             <span className="text-muted">Lønnskostnad</span>
             <Badge tone={budgetTone}>
@@ -259,6 +297,16 @@ export function PlanBoard({ ctx, week, monday, departmentId, grouping, crumbs }:
             </Badge>
           </div>
         </div>
+
+        {shortNotice > 0 && (
+          <p className="flex items-start gap-2 rounded-xl bg-warn-bg px-3 py-2 text-[13px] text-warn-fg" role="status">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <span>
+              {shortNotice} {shortNotice === 1 ? "upublisert vakt eller endring gjelder" : "upubliserte vakter eller endringer gjelder"} de neste 14 dagene. Arbeidsplanen skal være kjent minst 14 dager før (arbeidsmiljøloven § 10-3). Avtal kortvarsel med de ansatte det gjelder.
+            </span>
+          </p>
+        )}
+        {picking && <p className="text-[13px] text-muted">Trykk på vaktene du vil endre. {picked.size} valgt.</p>}
 
         {/* Rutenett */}
         <DndContext id="plan" sensors={sensors} onDragEnd={onDragEnd}>
@@ -283,7 +331,7 @@ export function PlanBoard({ ctx, week, monday, departmentId, grouping, crumbs }:
                   );
                 const ri = bodyRows.indexOf(row);
                 const empWarn = row.employeeId ? aml.byEmployee.get(row.employeeId) : undefined;
-                const rowMinutes = weekShifts.filter((s) => (row.kind === "role" ? s.staff_role_id === row.roleId : row.kind === "open" ? !s.employee_id : s.employee_id === row.employeeId)).reduce((n, s) => n + paidMinutes(s), 0);
+                const rowMinutes = active.filter((s) => (row.kind === "role" ? s.staff_role_id === row.roleId : row.kind === "open" ? !s.employee_id : s.employee_id === row.employeeId)).reduce((n, s) => n + paidMinutes(s), 0);
                 return (
                   <div key={row.key} className="contents">
                     <div className={cn("sticky left-0 z-10 flex items-center gap-2 border-b border-line bg-card px-4 py-2", row.kind === "open" && "bg-warn-bg/40")}>
@@ -321,8 +369,10 @@ export function PlanBoard({ ctx, week, monday, departmentId, grouping, crumbs }:
                               s={s}
                               title={row.kind === "role" ? (s.employee_id ? empById.get(s.employee_id)?.first_name ?? "?" : "Ledig") : s.staff_role_id ? roleById.get(s.staff_role_id)?.name ?? "" : ""}
                               color={s.department_id ? depById.get(s.department_id)?.color : undefined}
-                              warnings={conflicts(s)}
+                              warnings={s.deleted ? [] : conflicts(s)}
                               onOpen={() => editShift(s)}
+                              picking={picking}
+                              picked={picked.has(s.id)}
                             />
                           ))}
                         </Cell>
@@ -348,17 +398,89 @@ export function PlanBoard({ ctx, week, monday, departmentId, grouping, crumbs }:
           </div>
         </DndContext>
         <p className="text-[12px] text-muted">
-          Klikk i en celle for ny vakt · dra for å flytte (hold Alt/Option for å kopiere) · piltaster og Enter · stiplet kant = utkast som ikke er publisert
+          Klikk i en celle for ny vakt · dra for å flytte (hold Alt/Option for å kopiere) · piltaster og Enter · stiplet kant = ikke publisert · gul = endret, de ansatte ser den gamle vakten til du publiserer
         </p>
       </div>
 
-      {dialog && <ShiftDialog draft={dialog} ctx={ctx} shifts={shifts} availability={week.availability} absences={week.absences} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); router.refresh(); }} />}
+      {picking && picked.size > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-30 flex justify-center px-4">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-line bg-card p-2 shadow-lg">
+            <span className="px-2 text-sm font-medium text-ink">{picked.size} valgt</span>
+            <Button variant="ghost" onClick={() => setBulk("time")}><Clock className="size-4" /> Tid</Button>
+            <Button variant="ghost" onClick={() => setBulk("role")}><Tag className="size-4" /> Funksjon</Button>
+            <Button variant="ghost" onClick={() => setBulk("open")}><UserX className="size-4" /> Gjør ledige</Button>
+            <Button variant="ghost" className="text-crit-fg" onClick={() => setBulk("delete")}><Trash2 className="size-4" /> Slett</Button>
+            <button onClick={stopPicking} className="rounded-lg p-2 text-muted hover:text-ink" aria-label="Avbryt valg"><X className="size-4" /></button>
+          </div>
+        </div>
+      )}
+
+      <Modal open={bulk === "time"} onClose={() => setBulk(null)} title={`Endre tid på ${picked.size} vakter`}>
+        <div className="flex flex-wrap items-end gap-2">
+          <TimeSelect value={bulkTime.start} onChange={(x) => setBulkTime({ ...bulkTime, start: x })} label="Start" />
+          <TimeSelect value={bulkTime.end} onChange={(x) => setBulkTime({ ...bulkTime, end: x })} label="Slutt" />
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-ink">Pause</span>
+            <select className={cn(inputClass, "w-24")} value={bulkTime.break_minutes} onChange={(e) => setBulkTime({ ...bulkTime, break_minutes: Number(e.target.value) })}>
+              {[0, 15, 30, 45, 60].map((m) => <option key={m} value={m}>{m} min</option>)}
+            </select>
+          </label>
+        </div>
+        {ctx.shiftTypes.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {ctx.shiftTypes.map((t) => (
+              <button key={t.id} type="button" onClick={() => setBulkTime({ ...bulkTime, start: t.start, end: t.end, break_minutes: t.break_minutes })} className="h-8 rounded-full border border-line px-3 text-[13px] text-ink hover:bg-card-muted">
+                {t.name} <span className="text-muted">{t.start}–{t.end}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="mt-3 text-[13px] text-muted">Hver vakt beholder sin dato.</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button onClick={() => setBulk(null)}>Avbryt</Button>
+          <Button variant="primary" disabled={pending || bulkTime.start === bulkTime.end} onClick={() => runBulk({ kind: "time", start: bulkTime.start, end: bulkTime.end, break_minutes: bulkTime.break_minutes })}>Endre tid</Button>
+        </div>
+      </Modal>
+      <Modal open={bulk === "role"} onClose={() => setBulk(null)} title={`Endre funksjon på ${picked.size} vakter`}>
+        <select className={inputClass} value={bulkTime.role} onChange={(e) => setBulkTime({ ...bulkTime, role: e.target.value })} aria-label="Funksjon">
+          <option value="">Ingen funksjon</option>
+          {ctx.roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </select>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button onClick={() => setBulk(null)}>Avbryt</Button>
+          <Button variant="primary" disabled={pending} onClick={() => runBulk({ kind: "role", staff_role_id: bulkTime.role || null })}>Endre funksjon</Button>
+        </div>
+      </Modal>
+      <Modal open={bulk === "open"} onClose={() => setBulk(null)} title={`Gjøre ${picked.size} vakter ledige?`}>
+        <p className="text-sm text-muted">De ansatte fjernes fra vaktene. De får beskjed når du publiserer.</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button onClick={() => setBulk(null)}>Avbryt</Button>
+          <Button variant="primary" disabled={pending} onClick={() => runBulk({ kind: "open" })}>Gjør ledige</Button>
+        </div>
+      </Modal>
+      <Modal open={bulk === "delete"} onClose={() => setBulk(null)} title={`Slette ${picked.size} vakter?`}>
+        <p className="text-sm text-muted">Utkast slettes med en gang. Publiserte vakter slettes når du publiserer, og de ansatte får da beskjed.</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button onClick={() => setBulk(null)}>Avbryt</Button>
+          <Button variant="primary" disabled={pending} onClick={() => runBulk({ kind: "delete" })}><Trash2 className="size-4" /> Slett</Button>
+        </div>
+      </Modal>
+
+      {dialog && <ShiftDialog draft={dialog} ctx={ctx} shifts={liveShifts} availability={week.availability} absences={week.absences} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); router.refresh(); }} />}
 
       <Modal open={panel === "publish"} onClose={() => setPanel(null)} title="Publisere vaktplanen?">
         <p className="text-sm text-muted">
-          {drafts} {drafts === 1 ? "vakt" : "vakter"} i {weekLabel(monday)}{departmentId ? ` (${depById.get(departmentId)?.name})` : ""} blir synlige for de ansatte, og de som har slått på varsler får beskjed.
+          {weekLabel(monday)}{departmentId ? ` (${depById.get(departmentId)?.name})` : ""}:{" "}
+          {[newCount && `${newCount} ${newCount === 1 ? "ny vakt" : "nye vakter"}`, changedCount && `${changedCount} ${changedCount === 1 ? "endring" : "endringer"}`].filter(Boolean).join(" og ")}.
+          {" "}Bare de som berøres får varsel, med hva som er nytt eller endret.
         </p>
         {openCount > 0 && <p className="mt-2 text-sm text-warn-fg">{openCount} ledige vakter publiseres også, så ansatte kan se dem.</p>}
+        {shortNotice > 0 && (
+          <p className="mt-2 flex gap-1.5 text-sm text-warn-fg">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            {shortNotice} av dem gjelder de neste 14 dagene. Sjekk at de ansatte er enige.
+          </p>
+        )}
         <div className="mt-5 flex justify-end gap-2">
           <Button onClick={() => setPanel(null)}>Avbryt</Button>
           <Button variant="primary" onClick={() => start(async () => { const r = await publishWeek(monday, departmentId); toast(r.message ?? "", r.ok ? "ok" : "error"); setPanel(null); router.refresh(); })}>
@@ -379,7 +501,8 @@ export function PlanBoard({ ctx, week, monday, departmentId, grouping, crumbs }:
 
       {panel === "templates" && <TemplatesDialog templates={week.templates} monday={monday} departmentId={departmentId} onClose={() => setPanel(null)} />}
       {panel === "autoplan" && (
-        <AutoplanDialog ctx={ctx} shifts={shifts} open={weekShifts.filter((s) => !s.employee_id)} week={week} monday={monday} onClose={() => setPanel(null)} />
+        <AutoplanDialog ctx={ctx} shifts={liveShifts}
+  open={active.filter((s) => !s.employee_id)} week={week} monday={monday} onClose={() => setPanel(null)} />
       )}
     </>
   );
@@ -406,28 +529,33 @@ function Cell({ id, children, onAdd, tone, label, selected }: { id: string; chil
   );
 }
 
-function ShiftCard({ s, title, color, warnings, onOpen }: { s: PlanShift; title: string; color?: string; warnings: string[]; onOpen: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: s.id });
+function ShiftCard({ s, title, color, warnings, onOpen, picking, picked }: { s: PlanShift; title: string; color?: string; warnings: string[]; onOpen: () => void; picking: boolean; picked: boolean }) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: s.id, disabled: picking || s.deleted });
+  const status = s.deleted ? " · slettes" : s.changed ? " · endret" : !s.is_published ? " · utkast" : "";
   return (
     <button
       ref={setNodeRef}
       {...listeners}
       {...attributes}
       onClick={onOpen}
+      aria-pressed={picking ? picked : undefined}
       title={warnings.join("\n") || undefined}
       style={{ transform: transform ? `translate(${transform.x}px, ${transform.y}px)` : undefined, borderLeftColor: color }}
       className={cn(
         "relative block w-full rounded-lg border border-l-4 bg-card px-2 py-1 text-left text-[12px] shadow-sm",
-        s.is_published ? "border-line" : "border-dashed border-muted/50",
+        s.is_published && !s.changed ? "border-line" : "border-dashed border-muted/50",
+        s.changed && !s.deleted && "border-warn-fg bg-warn-bg/40",
+        s.deleted && "opacity-50",
         warnings.length > 0 && "border-crit-fg bg-crit-bg/50",
+        picked && "ring-2 ring-accent",
         isDragging && "z-20 shadow-lg",
       )}
     >
-      <span className="flex items-center gap-1 font-semibold text-ink tabular">
+      <span className={cn("flex items-center gap-1 font-semibold text-ink tabular", s.deleted && "line-through")}>
         {osloTime(s.starts_at)}–{osloTime(s.ends_at)}
         {warnings.length > 0 && <AlertTriangle className="size-3 text-crit-fg" aria-label={warnings.join(". ")} />}
       </span>
-      <span className="block truncate text-muted">{title}{!s.is_published && " · utkast"}</span>
+      <span className="block truncate text-muted">{title}{status}</span>
     </button>
   );
 }

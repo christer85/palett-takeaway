@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { AlertTriangle, Loader2, Trash2 } from "lucide-react";
+import { AlertTriangle, Loader2, Trash2, Undo2 } from "lucide-react";
 import type { StaffContext, WeekData } from "@/lib/data/staff";
 import { checkAml, overlaps, type PlanShift } from "@/lib/staff";
-import { formatHours, minutes, shiftRange } from "@/lib/time";
+import { formatHours, minutes, osloDate, osloTime, shiftRange } from "@/lib/time";
 import { mondayOf } from "@/lib/period";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -13,7 +13,7 @@ import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
 import { TimeSelect } from "@/components/forms/TimeSelect";
-import { deleteShift, saveShift } from "../actions";
+import { deleteShift, discardChange, saveShift } from "../actions";
 
 export type ShiftDraft = {
   id?: string;
@@ -26,6 +26,9 @@ export type ShiftDraft = {
   break_minutes: number;
   note: string;
   is_published?: boolean;
+  changed?: boolean;
+  deleted?: boolean;
+  original?: { employee_id: string | null; starts_at: string; ends_at: string } | null;
 };
 
 export function ShiftDialog({
@@ -85,7 +88,46 @@ export function ShiftDialog({
   return (
     <Modal open onClose={onClose} title={v.id ? "Endre vakt" : "Ny vakt"}>
       <div className="space-y-4">
-        {v.id && <Badge tone={v.is_published ? "ok" : "warn"}>{v.is_published ? "Publisert" : "Utkast"}</Badge>}
+        {v.id && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={v.deleted ? "crit" : v.changed ? "warn" : v.is_published ? "ok" : "warn"}>
+              {v.deleted ? "Slettes ved publisering" : v.changed ? "Endret – ikke publisert" : v.is_published ? "Publisert" : "Utkast"}
+            </Badge>
+            {v.changed && v.original && (
+              <span className="text-[13px] text-muted">
+                De ansatte ser nå: {osloDate(v.original.starts_at) !== v.date ? `${osloDate(v.original.starts_at).split("-").reverse().slice(0, 2).join(".")}. ` : ""}
+                {osloTime(v.original.starts_at)}–{osloTime(v.original.ends_at)}
+                {v.original.employee_id !== v.employee_id && ` · ${ctx.employees.find((e) => e.id === v.original!.employee_id)?.name ?? "ledig"}`}
+              </span>
+            )}
+            {v.changed && (
+              <Button variant="ghost" className="ml-auto h-8 px-2 text-[13px]" disabled={pending} onClick={() => start(async () => { const r = await discardChange(v.id!); toast(r.message ?? "", r.ok ? "ok" : "error"); if (r.ok) onSaved(); })}>
+                <Undo2 className="size-4" /> Angre endring
+              </Button>
+            )}
+          </div>
+        )}
+        {ctx.shiftTypes.length > 0 && !v.deleted && (
+          <div>
+            <span className="mb-1.5 block text-sm font-medium text-ink">Vakttype</span>
+            <div className="flex flex-wrap gap-1.5">
+              {ctx.shiftTypes.map((t) => {
+                const on = v.start === t.start && v.end === t.end && v.break_minutes === t.break_minutes;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setV((x) => ({ ...x, start: t.start, end: t.end, break_minutes: t.break_minutes, staff_role_id: t.staff_role_id ?? x.staff_role_id }))}
+                    className={cn("h-9 rounded-full border px-3 text-[13px]", on ? "border-accent bg-ok-bg text-ok-fg" : "border-line text-ink hover:bg-card-muted")}
+                  >
+                    {t.name} <span className="text-muted tabular">{t.start}–{t.end}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">
             <span className="mb-1 block font-medium text-ink">Avdeling</span>
@@ -146,14 +188,14 @@ export function ShiftDialog({
         {error && <p className="text-sm text-crit-fg">{error}</p>}
 
         <div className="flex gap-2 pt-1">
-          {v.id && (
+          {v.id && !v.deleted && (
             <Button variant="ghost" className="text-crit-fg" disabled={pending} onClick={() => start(async () => { const r = await deleteShift(v.id!); toast(r.message ?? "", r.ok ? "ok" : "error"); if (r.ok) onSaved(); })}>
               <Trash2 className="size-4" /> Slett
             </Button>
           )}
           <div className="ml-auto flex gap-2">
             <Button onClick={onClose}>Avbryt</Button>
-            <Button variant="primary" onClick={save} disabled={pending || !v.department_id}>
+            <Button variant="primary" onClick={save} disabled={pending || !v.department_id || v.deleted}>
               {pending && <Loader2 className="size-4 animate-spin" />}
               {warnings.length ? "Lagre likevel" : "Lagre"}
             </Button>

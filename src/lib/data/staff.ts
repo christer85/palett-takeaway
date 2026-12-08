@@ -10,7 +10,7 @@ export const getStaffContext = cache(async () => {
   const { current, userId } = await getAccess();
   const loc = current!.id;
   const supabase = await createClient();
-  const [deps, leaders, roles, groups, emps, empDeps, empRoles, empGroups, contracts, settings] = await Promise.all([
+  const [deps, leaders, roles, groups, emps, empDeps, empRoles, empGroups, contracts, settings, shiftTypes] = await Promise.all([
     supabase.from("departments").select("id, name, color, sort_order").eq("location_id", loc).order("sort_order"),
     supabase.from("department_leaders").select("department_id, user_id").eq("location_id", loc),
     supabase.from("staff_roles").select("id, name, color, sort_order, tripletex_wage_code").eq("location_id", loc).order("sort_order"),
@@ -22,6 +22,7 @@ export const getStaffContext = cache(async () => {
     // RLS: bare ledere/admin får avtaler (lønn)
     supabase.from("contracts").select("employee_id, staff_role_id, employment_type, position_pct, hourly_wage_ore").eq("location_id", loc).is("valid_to", null),
     supabase.from("settings").select("weekly_labor_budget_ore, labor_pct_target_bp, max_daily_minutes, max_weekly_minutes, min_daily_rest_minutes, min_weekly_rest_minutes, break_threshold_minutes, auto_break_minutes, tripletex_status, tip_distribution, punch_rounding_minutes, punch_geofence_enabled, punch_lat, punch_lng, punch_radius_m").eq("location_id", loc).maybeSingle(),
+    supabase.from("shift_templates").select("id, name, staff_role_id, starts_time, ends_time, break_minutes").eq("location_id", loc).order("starts_time").order("name"),
   ]);
 
   const isAdmin = current!.role === "full";
@@ -56,6 +57,8 @@ export const getStaffContext = cache(async () => {
     leaders: leaders.data ?? [],
     roles: roles.data ?? [],
     groups: groups.data ?? [],
+    /** Vakttyper: faste vakter med tid, pause og funksjon */
+    shiftTypes: (shiftTypes.data ?? []).map((t) => ({ ...t, start: t.starts_time.slice(0, 5), end: t.ends_time.slice(0, 5) })),
     employees,
     settings: {
       weekly_labor_budget_ore: s?.weekly_labor_budget_ore ?? 0,
@@ -80,25 +83,55 @@ export const getStaffContext = cache(async () => {
 export type StaffContext = Awaited<ReturnType<typeof getStaffContext>>;
 export type StaffEmployee = StaffContext["employees"][number];
 
-/** Vakter, tilgjengelighet og fravær for en uke (pluss dagen før/etter for hviletidssjekk). */
+const SHIFT_COLS = "id, employee_id, staff_role_id, department_id, starts_at, ends_at, break_minutes, note, is_published";
+
+/**
+ * Vakter, tilgjengelighet og fravær for en uke (pluss dagen før/etter for hviletidssjekk).
+ * For ledere legges upubliserte endringer (shift_drafts) over de publiserte vaktene:
+ * changed = endret og ikke publisert, deleted = slettes ved publisering, original = det de ansatte ser nå.
+ */
 export async function getWeek(locationId: string, monday: string) {
   const supabase = await createClient();
   const from = toUtc(addDays(monday, -1));
   const to = toUtc(addDays(monday, 8));
-  const [shifts, avail, abs, templates] = await Promise.all([
-    supabase
-      .from("shifts")
-      .select("id, employee_id, staff_role_id, department_id, starts_at, ends_at, break_minutes, note, is_published")
-      .eq("location_id", locationId)
-      .gte("starts_at", from)
-      .lt("starts_at", to)
-      .order("starts_at"),
+  const [shifts, drafts, avail, abs, templates] = await Promise.all([
+    supabase.from("shifts").select(SHIFT_COLS).eq("location_id", locationId).gte("starts_at", from).lt("starts_at", to).order("starts_at"),
+    // RLS: bare ledere får rader her
+    supabase.from("shift_drafts").select("shift_id, employee_id, staff_role_id, department_id, starts_at, ends_at, break_minutes, note, is_deleted").eq("location_id", locationId),
     supabase.from("availability").select("id, employee_id, starts_at, ends_at, reason").eq("location_id", locationId).lt("starts_at", to).gt("ends_at", from),
     supabase.from("absences").select("id, employee_id, kind, starts_on, ends_on, status").eq("location_id", locationId).lte("starts_on", addDays(monday, 6)).gte("ends_on", monday),
     supabase.from("schedule_templates").select("id, name, department_id, shifts").eq("location_id", locationId).order("created_at", { ascending: false }),
   ]);
+  const list = shifts.data ?? [];
+  const draftList = drafts.data ?? [];
+  // Vakter som er flyttet inn i uka fra en annen uke
+  const missing = draftList.filter((d) => d.starts_at >= from && d.starts_at < to && !list.some((s) => s.id === d.shift_id)).map((d) => d.shift_id);
+  if (missing.length) {
+    const { data } = await supabase.from("shifts").select(SHIFT_COLS).in("id", missing);
+    list.push(...(data ?? []));
+  }
+  const byId = new Map(draftList.map((d) => [d.shift_id, d]));
+  const merged = list
+    .map((s) => {
+      const d = byId.get(s.id);
+      if (!d) return { ...s, changed: false, deleted: false, original: null };
+      return {
+        ...s,
+        employee_id: d.employee_id,
+        staff_role_id: d.staff_role_id,
+        department_id: d.department_id,
+        starts_at: d.starts_at,
+        ends_at: d.ends_at,
+        break_minutes: d.break_minutes,
+        note: d.note,
+        changed: true,
+        deleted: d.is_deleted,
+        original: { employee_id: s.employee_id, starts_at: s.starts_at, ends_at: s.ends_at },
+      };
+    })
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   return {
-    shifts: shifts.data ?? [],
+    shifts: merged,
     availability: avail.data ?? [],
     absences: abs.data ?? [],
     templates: templates.data ?? [],

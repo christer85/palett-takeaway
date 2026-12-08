@@ -3837,6 +3837,95 @@ export type Database = {
           },
         ]
       }
+      shift_drafts: {
+        Row: {
+          break_minutes: number
+          changed_by: string | null
+          department_id: string
+          employee_id: string | null
+          ends_at: string
+          is_deleted: boolean
+          location_id: string
+          note: string | null
+          shift_id: string
+          staff_role_id: string | null
+          starts_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          break_minutes?: number
+          changed_by?: string | null
+          department_id: string
+          employee_id?: string | null
+          ends_at: string
+          is_deleted?: boolean
+          location_id: string
+          note?: string | null
+          shift_id: string
+          staff_role_id?: string | null
+          starts_at: string
+          updated_at?: string
+        }
+        Update: {
+          break_minutes?: number
+          changed_by?: string | null
+          department_id?: string
+          employee_id?: string | null
+          ends_at?: string
+          is_deleted?: boolean
+          location_id?: string
+          note?: string | null
+          shift_id?: string
+          staff_role_id?: string | null
+          starts_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shift_drafts_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_drafts_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_drafts_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_drafts_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_drafts_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: true
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_drafts_staff_role_id_fkey"
+            columns: ["staff_role_id"]
+            isOneToOne: false
+            referencedRelation: "staff_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shift_templates: {
         Row: {
           break_minutes: number
@@ -5193,6 +5282,22 @@ export type Database = {
           p_url?: string
         }
         Returns: number
+      }
+      publish_shifts: {
+        Args: {
+          p_department?: string
+          p_from: string
+          p_location: string
+          p_to: string
+        }
+        Returns: {
+          employee_id: string
+          kind: string
+          new_end: string
+          new_start: string
+          old_end: string
+          old_start: string
+        }[]
       }
       push_targets: {
         Args: { employee_ids: string[] }

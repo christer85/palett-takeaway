@@ -80,8 +80,8 @@ export async function saveStaffSettings(v: Record<string, number | string>): Pro
   return error ? { ok: false, message: "Kunne ikke lagre." } : done("Innstillingene er lagret.");
 }
 
-type Table = "departments" | "employee_groups" | "staff_roles" | "wage_types" | "contract_templates";
-const TABLES: Table[] = ["departments", "employee_groups", "staff_roles", "wage_types", "contract_templates"];
+type Table = "departments" | "employee_groups" | "staff_roles" | "wage_types" | "contract_templates" | "shift_templates";
+const TABLES: Table[] = ["departments", "employee_groups", "staff_roles", "wage_types", "contract_templates", "shift_templates"];
 
 /** Generisk lagring for oppslagstabellene under Innstillinger (bare Full tilgang). */
 export async function saveRow(table: Table, row: Record<string, unknown>): Promise<Result> {

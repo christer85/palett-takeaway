@@ -206,7 +206,7 @@ export function TimesheetsView(props: {
                           className="accent-[var(--accent)]"
                         />
                       </th>
-                      {["Dato", "Ansatt", "Rolle", "Planlagt", "Stemplet", "Tid", "Betalte timer", "Ubetalt pause", "Status"].map((h) => (
+                      {["Dato", "Ansatt", "Funksjon", "Planlagt", "Stemplet", "Tid", "Betalte timer", "Ubetalt pause", "Status"].map((h) => (
                         <th key={h} className="px-3 py-3 font-medium">{h}</th>
                       ))}
                     </tr>

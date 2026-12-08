@@ -169,7 +169,7 @@ export const NAV: NavGroup[] = [
         { nb: "Timelister lages automatisk fra stemplinger.", en: "Timesheets are created automatically from punches." }),
       leaf("innstillinger", "/vaktplan/innstillinger", SlidersHorizontal, 7,
         { nb: "Innstillinger for vaktplan", en: "Schedule settings" },
-        { nb: "Roller, lønn, stempling og avtalemaler settes opp her.", en: "Roles, pay, punching and contract templates are set up here." }),
+        { nb: "Funksjoner, vakttyper, lønn, stempling og avtalemaler settes opp her.", en: "Functions, shift types, pay, punching and contract templates are set up here." }),
     ],
   },
   {

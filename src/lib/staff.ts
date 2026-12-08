@@ -12,6 +12,12 @@ export type PlanShift = {
   break_minutes: number;
   note: string | null;
   is_published: boolean;
+  /** Publisert vakt med endringer som ikke er publisert */
+  changed?: boolean;
+  /** Publisert vakt som slettes når endringene publiseres */
+  deleted?: boolean;
+  /** Det de ansatte ser nå (for endrede vakter) */
+  original?: { employee_id: string | null; starts_at: string; ends_at: string } | null;
 };
 
 export type AmlRules = {
