@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getStats } from "@/lib/data/stats";
 import { addDays, osloDateString } from "@/lib/format";
 import { PlatformView } from "./PlatformView";
+import { isManagerRole } from "@/lib/roles";
 
 /** Felles serverdel for Wolt og Foodora. */
 export async function PlatformPage({ kind, crumbs }: { kind: "wolt" | "foodora"; crumbs: string[] }) {
@@ -20,7 +21,7 @@ export async function PlatformPage({ kind, crumbs }: { kind: "wolt" | "foodora";
     <PlatformView
       kind={kind}
       crumbs={crumbs}
-      canEdit={current!.role !== "employee"}
+      canEdit={isManagerRole(current!.role)}
       connected={channel.data?.status === "connected" || channel.data?.status === "published"}
       requestedAt={settings.requested_at ?? null}
       contact={settings.contact ?? ""}

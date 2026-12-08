@@ -6,7 +6,7 @@ import { getAccess, type AccessRole } from "@/lib/locations";
 import { inviteByEmail } from "@/lib/invite";
 
 type Result = { ok: boolean; message: string };
-const ROLES: AccessRole[] = ["full", "leader", "employee"];
+const ROLES: AccessRole[] = ["full", "leader", "employee", "kitchen"];
 
 /** «999 99 999», «+47 999 99 999» → «4799999999». Ugyldig → null. */
 function normalizePhone(input: string): string | null {

@@ -16,6 +16,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
+import { RiskFiles, type RiskFile } from "./RiskFiles";
 import { addRiskAction, approveAssessment, archiveAssessment, archiveRiskItem, saveAssessment, saveRiskItem, setRiskActionDone } from "../actions";
 
 type Assessment = Database["public"]["Tables"]["ik_risk_assessments"]["Row"];
@@ -23,8 +24,8 @@ type Action = { id: string; description: string; responsible_id: string | null; 
 type Item = { id: string; hazard: string; consequence_text: string | null; existing_measures: string | null; probability: number; consequence: number; score: number; level: IkRiskLevel; actions: Action[] };
 type Run = (p: Promise<{ ok: boolean; message: string; id?: string }>, after?: () => void) => void;
 
-export function RiskDetailView({ crumbs, isManager, employees, assessment: a, approvedBy, items }: {
-  crumbs: string[]; isManager: boolean; employees: IkContext["employees"]; assessment: Assessment; approvedBy: string | null; items: Item[];
+export function RiskDetailView({ crumbs, isManager, locationId, files, employees, assessment: a, approvedBy, items }: {
+  crumbs: string[]; isManager: boolean; locationId: string; files: RiskFile[]; employees: IkContext["employees"]; assessment: Assessment; approvedBy: string | null; items: Item[];
 }) {
   const router = useRouter();
   const [editItem, setEditItem] = useState<Item | "new" | null>(null);
@@ -62,6 +63,8 @@ export function RiskDetailView({ crumbs, isManager, employees, assessment: a, ap
           {a.approved_at && <span>Godkjent {ikDate(a.approved_at)}{approvedBy && ` av ${approvedBy}`}</span>}
         </div>
         {a.description && <p className="max-w-3xl text-sm whitespace-pre-wrap">{a.description}</p>}
+
+        <RiskFiles locationId={locationId} assessmentId={a.id} files={files} isManager={isManager} />
 
         <div className="grid gap-6 xl:grid-cols-[auto_1fr]">
           <Card className="self-start">

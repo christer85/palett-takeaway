@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, Clock, Loader2, Pencil, Plus, QrCode, Settings2, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, Pencil, Plus, QrCode, Settings2, Trash2 } from "lucide-react";
 import { ikDate } from "@/lib/ik";
 import { osloDateString } from "@/lib/format";
 import { Badge } from "@/components/ui/Badge";
@@ -16,19 +16,34 @@ import { Switch } from "@/components/ui/Switch";
 import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
+import { WhoPicker, whoName, type Staff } from "@/components/ik/WhoPicker";
 import { archiveSetup, logTemperature, removeLog, saveUnit } from "./actions";
 import { KIND, c, parseTemp, type TempLog, type Unit, type UnitKind } from "./types";
 
 const time = (iso: string) => new Intl.DateTimeFormat("nb-NO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Oslo" }).format(new Date(iso));
+/** På kjøkkenets felles innlogging nullstilles «Utført av» etter 10 minutter uten registrering. */
+const KITCHEN_IDLE_MS = 10 * 60_000;
 
-export function TemperaturePanel({ isManager, units, logs, names, openUnit }: { isManager: boolean; units: Unit[]; logs: TempLog[]; names: Record<string, string>; openUnit: string | null }) {
+/** Alle aktive enheter på én skjerm. Hver måling lagres med en gang. */
+export function TemperaturePanel({ isManager, isKitchen, staff, myEmployeeId, units, logs, names, openUnit }: {
+  isManager: boolean; isKitchen: boolean; staff: Staff[]; myEmployeeId: string | null; units: Unit[]; logs: TempLog[]; names: Record<string, string>; openUnit: string | null;
+}) {
   const router = useRouter();
   const active = units.filter((u) => u.is_active);
-  const [measure, setMeasure] = useState<Unit | null>(() => active.find((u) => u.id === openUnit || u.qr_token === openUnit) ?? null);
+  const [who, setWho] = useState(isKitchen ? "" : myEmployeeId ?? "");
+  const [lastUse, setLastUse] = useState(0);
   const [setup, setSetup] = useState(false);
   const [filter, setFilter] = useState("");
   const [, start] = useTransition();
   const today = osloDateString();
+  const focusId = active.find((u) => u.id === openUnit || u.qr_token === openUnit)?.id ?? null;
+
+  // Kjøkken: ny person må velge navn igjen etter en pause
+  useEffect(() => {
+    if (!isKitchen || !who) return;
+    const t = setTimeout(() => setWho(""), Math.max(0, KITCHEN_IDLE_MS - (Date.now() - lastUse)));
+    return () => clearTimeout(t);
+  }, [isKitchen, who, lastUse]);
 
   const latest = useMemo(() => {
     const m = new Map<string, TempLog>();
@@ -56,25 +71,20 @@ export function TemperaturePanel({ isManager, units, logs, names, openUnit }: { 
       {active.length === 0 ? (
         <Card className="p-0"><EmptyState icon={AlertTriangle} title="Ingen kjøl eller frys" text="En leder må legge til enhetene først." /></Card>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {active.map((u) => {
-            const l = latest.get(u.id);
-            const bad = l && (l.value_c < u.min_c || l.value_c > u.max_c);
-            return (
-              <button key={u.id} onClick={() => setMeasure(u)}
-                className={cn("rounded-[var(--radius-card)] border bg-card p-4 text-left transition-colors hover:bg-card-muted/60",
-                  bad ? "border-crit-fg" : l ? "border-line" : "border-warn-fg/60")}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{u.name}</span>
-                  {bad ? <Badge tone="crit">Utenfor</Badge> : l ? <Badge tone="ok"><CheckCircle2 className="size-3" /> Målt</Badge> : <Badge tone="warn"><Clock className="size-3" /> Ikke målt</Badge>}
-                </div>
-                <p className="mt-0.5 text-[12px] text-muted">{KIND[u.kind]} · {c(u.min_c)} til {c(u.max_c)} °C{u.placement && ` · ${u.placement}`}</p>
-                <p className={cn("mt-3 text-3xl font-semibold tabular-nums", bad && "text-crit-fg")}>{l ? `${c(l.value_c)} °C` : "–"}</p>
-                <p className="text-[12px] text-muted">{l ? `kl. ${time(l.measured_at)} · ${names[l.created_by ?? ""] ?? ""}` : "Trykk for å registrere"}</p>
-              </button>
-            );
-          })}
-        </div>
+        <Card className="p-0">
+          {(isKitchen || staff.length > 0) && (
+            <div className="border-b border-line p-4">
+              <WhoPicker staff={staff} value={who} onChange={(v) => { setWho(v); setLastUse(Date.now()); }} required={isKitchen} id="temp-who" className="max-w-sm" />
+            </div>
+          )}
+          <ul className="divide-y divide-line">
+            {active.map((u) => (
+              <UnitRow key={u.id} unit={u} last={latest.get(u.id) ?? null} who={who} needWho={isKitchen && !who} autoFocus={u.id === focusId}
+                lastBy={(l) => whoName(l.performed_by, l.created_by, staff, names)}
+                onSaved={() => { setLastUse(Date.now()); router.refresh(); }} />
+            ))}
+          </ul>
+        </Card>
       )}
 
       <Card className="p-0">
@@ -91,7 +101,7 @@ export function TemperaturePanel({ isManager, units, logs, names, openUnit }: { 
           <div className="overflow-x-auto">
             <table className="w-full text-[13px]">
               <thead className="text-left text-muted">
-                <tr><th className="px-4 py-2 font-medium">Tid</th><th className="px-4 py-2 font-medium">Enhet</th><th className="px-4 py-2 text-right font-medium">°C</th><th className="hidden px-4 py-2 font-medium sm:table-cell">Målt av</th><th className="px-4 py-2 font-medium">Merknad</th>{isManager && <th className="w-10" />}</tr>
+                <tr><th className="px-4 py-2 font-medium">Tid</th><th className="px-4 py-2 font-medium">Enhet</th><th className="px-4 py-2 text-right font-medium">°C</th><th className="hidden px-4 py-2 font-medium sm:table-cell">Utført av</th><th className="px-4 py-2 font-medium">Merknad</th>{isManager && <th className="w-10" />}</tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {history.slice(0, 200).map((l) => {
@@ -102,7 +112,7 @@ export function TemperaturePanel({ isManager, units, logs, names, openUnit }: { 
                       <td className="px-4 py-2 whitespace-nowrap tabular-nums">{ikDate(l.measured_at)} {time(l.measured_at)}</td>
                       <td className="px-4 py-2">{unitName(l.unit_id)}</td>
                       <td className={cn("px-4 py-2 text-right font-medium tabular-nums", bad && "text-crit-fg")}>{c(l.value_c)}</td>
-                      <td className="hidden px-4 py-2 text-muted sm:table-cell">{names[l.created_by ?? ""] ?? "–"}</td>
+                      <td className="hidden px-4 py-2 text-muted sm:table-cell">{whoName(l.performed_by, l.created_by, staff, names)}</td>
                       <td className="px-4 py-2 text-muted">
                         {l.deviation_id && <Link href={`/internkontroll/avvik?id=${l.deviation_id}`} className="mr-2 text-crit-fg underline underline-offset-2">Avvik</Link>}
                         {l.comment}
@@ -124,63 +134,82 @@ export function TemperaturePanel({ isManager, units, logs, names, openUnit }: { 
         )}
       </Card>
 
-      {measure && <MeasureModal unit={measure} onClose={() => setMeasure(null)} />}
       {setup && <UnitsSheet units={units} onClose={() => setSetup(false)} />}
     </div>
   );
 }
 
-function MeasureModal({ unit, onClose }: { unit: Unit; onClose: () => void }) {
-  const router = useRouter();
+/** Én enhet: siste måling i dag, felt for ny måling. Lagres med Enter eller «Lagre». */
+function UnitRow({ unit, last, who, needWho, autoFocus, lastBy, onSaved }: {
+  unit: Unit; last: TempLog | null; who: string; needWho: boolean; autoFocus: boolean; lastBy: (l: TempLog) => string; onSaved: () => void;
+}) {
   const [value, setValue] = useState("");
   const [comment, setComment] = useState("");
   const [pending, start] = useTransition();
+  const ref = useRef<HTMLInputElement>(null);
   const v = parseTemp(value);
   const outside = v !== null && (v < unit.min_c || v > unit.max_c);
+  const lastBad = last && (last.value_c < unit.min_c || last.value_c > unit.max_c);
 
-  function save(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    if (autoFocus) {
+      ref.current?.focus();
+      ref.current?.scrollIntoView({ block: "center" });
+    }
+  }, [autoFocus]);
+
+  function save(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (needWho) return toast("Velg navnet ditt under «Utført av» først.", "error");
     if (v === null) return toast("Skriv inn temperaturen.", "error");
     start(async () => {
-      const r = await logTemperature(unit.id, v, comment);
+      const r = await logTemperature(unit.id, v, comment, who || null);
       toast(r.message, r.ok && !r.deviationId ? "ok" : "error");
       if (r.ok) {
-        router.refresh();
-        if (r.deviationId) router.push(`/internkontroll/avvik?id=${r.deviationId}`);
-        else onClose();
+        setValue("");
+        setComment("");
+        onSaved();
       }
     });
   }
 
   return (
-    <Modal open onClose={onClose} title={unit.name}>
-      <form onSubmit={save} className="space-y-4">
-        <p className="text-sm text-muted">Grense: {c(unit.min_c)} til {c(unit.max_c)} °C</p>
-        <div className="relative">
-          <input aria-label="Temperatur" autoFocus inputMode="decimal" className={cn(inputClass, "h-16 pr-14 text-center text-3xl font-semibold tabular-nums", outside && "border-crit-fg text-crit-fg")}
-            value={value} onChange={(e) => setValue(e.target.value.replace(/[^0-9,.\-−]/g, ""))} placeholder="0,0" />
-          <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-lg text-muted">°C</span>
-        </div>
-        {(unit.kind === "frys" || unit.min_c < 0) && (
-          <button type="button" className="text-[13px] text-accent underline-offset-2 hover:underline" onClick={() => setValue((s) => (s.startsWith("-") ? s.slice(1) : `-${s}`))}>
-            Bytt fortegn (±)
-          </button>
-        )}
-        {outside && (
-          <p className="flex items-start gap-2 rounded-xl bg-crit-bg p-3 text-sm text-crit-fg">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> Utenfor grensen. Det opprettes et avvik automatisk. Skriv hva du har gjort, f.eks. flyttet varer eller målt kjernetemperatur.
+    <li className={cn("px-4 py-3", outside && "bg-crit-bg/40")}>
+      <form onSubmit={save} className="flex flex-wrap items-center gap-3">
+        <div className="min-w-40 flex-1">
+          <p className="flex items-center gap-2 font-semibold">
+            {unit.name}
+            {lastBad ? <Badge tone="crit">Utenfor</Badge> : last ? <Badge tone="ok"><CheckCircle2 className="size-3" /> Målt</Badge> : <Badge tone="warn">Ikke målt i dag</Badge>}
           </p>
+          <p className="text-[12px] text-muted">
+            {KIND[unit.kind]} · {c(unit.min_c)} til {c(unit.max_c)} °C{unit.placement && ` · ${unit.placement}`}
+            {last && <> · sist <span className={cn("font-medium", lastBad ? "text-crit-fg" : "text-ink")}>{c(last.value_c)} °C</span> kl. {time(last.measured_at)}, {lastBy(last)}</>}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {(unit.kind === "frys" || unit.min_c < 0) && (
+            <button type="button" className="h-11 rounded-xl border border-line px-3 text-sm text-muted hover:text-ink" aria-label="Bytt fortegn" onClick={() => setValue((s) => (s.startsWith("-") ? s.slice(1) : `-${s}`))}>±</button>
+          )}
+          <div className="relative w-28">
+            <input ref={ref} aria-label={`Temperatur ${unit.name}`} inputMode="decimal" enterKeyHint="done"
+              className={cn(inputClass, "h-11 pr-9 text-right text-lg font-semibold tabular-nums", outside && "border-crit-fg text-crit-fg")}
+              value={value} onChange={(e) => setValue(e.target.value.replace(/[^0-9,.\-−]/g, ""))} placeholder="°C" />
+            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted">°C</span>
+          </div>
+          <Button type="submit" variant="primary" className="h-11 px-4" disabled={pending || v === null}>
+            {pending ? <Loader2 className="size-4 animate-spin" /> : "Lagre"}
+          </Button>
+        </div>
+        {outside && (
+          <div className="basis-full">
+            <p className="flex items-start gap-2 text-[13px] text-crit-fg">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" /> Utenfor grensen. Det opprettes et avvik automatisk. Skriv hva du har gjort, f.eks. flyttet varer.
+            </p>
+            <input aria-label="Kommentar" className={cn(inputClass, "mt-2")} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} placeholder="Kommentar" />
+          </div>
         )}
-        <div>
-          <label htmlFor="t-comment" className="mb-1.5 block text-sm font-medium">Kommentar {outside ? "" : "(valgfritt)"}</label>
-          <input id="t-comment" className={inputClass} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} />
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button type="button" onClick={onClose}>Avbryt</Button>
-          <Button type="submit" variant="primary" disabled={pending || v === null} className="h-11 px-6">{pending && <Loader2 className="size-4 animate-spin" />} Lagre</Button>
-        </div>
       </form>
-    </Modal>
+    </li>
   );
 }
 

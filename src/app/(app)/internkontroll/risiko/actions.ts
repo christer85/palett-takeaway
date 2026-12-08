@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
 import { addDays, osloDateString } from "@/lib/format";
 import type { IkCategory } from "@/lib/ik";
+import { isManagerRole } from "@/lib/roles";
 
 type Result = { ok: boolean; message: string; id?: string };
 const fail = (message: string): Result => ({ ok: false, message });
@@ -17,7 +18,7 @@ const CATS: IkCategory[] = ["hms", "mattrygghet", "miljo", "kunde"];
 
 async function manager() {
   const { current, userId } = await getAccess();
-  if (!current || !userId || current.role === "employee") return null;
+  if (!current || !userId || !isManagerRole(current.role)) return null;
   return { loc: current.id, userId, supabase: await createClient() };
 }
 const refresh = () => {
@@ -138,4 +139,31 @@ export async function setRiskActionDone(id: string, done: boolean): Promise<Resu
   if (error) return fail("Kunne ikke oppdatere tiltaket.");
   refresh();
   return { ok: true, message: done ? "Tiltaket er utført." : "Tiltaket er åpnet igjen." };
+}
+
+// Vedlegg (PDF/bilder), f.eks. eksisterende HACCP-plan eller risikovurdering ----------------
+
+/** Kobler filer som allerede er lastet opp til ik-files (sti <sted>/risiko/<analyse>/<fil>) til analysen. */
+export async function registerRiskFiles(assessmentId: string, files: { path: string; file_name: string; mime_type: string; size_bytes: number }[]): Promise<Result> {
+  const c = await manager();
+  if (!c) return fail("Bare ledere kan legge ved filer.");
+  const prefix = `${c.loc}/risiko/${assessmentId}/`;
+  const rows = files
+    .filter((f) => f.path.startsWith(prefix) && !f.path.slice(prefix.length).includes("/") && f.size_bytes > 0)
+    .map((f) => ({ location_id: c.loc, entity: "risiko" as const, entity_id: assessmentId, path: f.path, file_name: f.file_name.slice(0, 200), mime_type: f.mime_type, size_bytes: f.size_bytes, created_by: c.userId }));
+  if (!rows.length) return fail("Ingen filer ble lastet opp.");
+  const { error } = await c.supabase.from("ik_attachments").insert(rows);
+  if (error) return fail("Filen ble lastet opp, men kunne ikke kobles til analysen.");
+  refresh();
+  return { ok: true, message: rows.length === 1 ? "Filen er lagt ved." : `${rows.length} filer er lagt ved.` };
+}
+
+/** Fjerner et vedlegg (myk sletting – ligger fortsatt i arkivet). */
+export async function removeRiskFile(id: string): Promise<Result> {
+  const c = await manager();
+  if (!c) return fail("Bare ledere kan fjerne filer.");
+  const { error } = await c.supabase.from("ik_attachments").update({ deleted_at: new Date().toISOString() }).eq("id", id).eq("entity", "risiko").eq("location_id", c.loc);
+  if (error) return fail("Kunne ikke fjerne filen.");
+  refresh();
+  return { ok: true, message: "Filen er fjernet." };
 }

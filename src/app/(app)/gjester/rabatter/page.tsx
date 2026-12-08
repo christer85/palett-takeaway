@@ -2,6 +2,7 @@ import { getPrefs } from "@/lib/i18n/server";
 import { getAccess } from "@/lib/locations";
 import { createClient } from "@/lib/supabase/server";
 import { DiscountsView } from "./DiscountsView";
+import { isManagerRole } from "@/lib/roles";
 
 export const metadata = { title: "Rabatter" };
 
@@ -15,5 +16,5 @@ export default async function DiscountsPage() {
     .eq("location_id", current!.id)
     .order("created_at", { ascending: false });
   if (error) throw new Error(`Kunne ikke hente rabatter: ${error.message}`);
-  return <DiscountsView crumbs={[dict.nav.gjester, dict.nav.rabatter]} discounts={data ?? []} canEdit={current!.role !== "employee"} />;
+  return <DiscountsView crumbs={[dict.nav.gjester, dict.nav.rabatter]} discounts={data ?? []} canEdit={isManagerRole(current!.role)} />;
 }

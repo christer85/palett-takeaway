@@ -88,7 +88,7 @@ export default async function TodayPage() {
       .order("timing"),
     supabase
       .from("ik_cleaning_logs")
-      .select("checklist_id, done_at, created_by")
+      .select("checklist_id, done_at, created_by, completed_at")
       .eq("location_id", ctx.locationId)
       .is("deleted_at", null)
       .gte("done_at", toUtc(today))
@@ -248,13 +248,16 @@ export default async function TodayPage() {
                 <CardTitle>Åpning og stenging</CardTitle>
                 <ul className="mt-3 space-y-2 text-sm">
                   {lists.data!.map((l) => {
-                    const done = (logs.data ?? []).find((g) => g.checklist_id === l.id);
+                    const done = (logs.data ?? []).find((g) => g.checklist_id === l.id && g.completed_at);
+                    const started = !done && (logs.data ?? []).some((g) => g.checklist_id === l.id);
                     return (
                       <li key={l.id} className="flex items-center gap-2">
                         <ClipboardList className="size-4 shrink-0 text-muted" />
                         <span className="min-w-0 flex-1 truncate text-ink">{l.name}</span>
                         {done ? (
-                          <Badge tone="ok"><CheckCircle2 className="size-3" /> {osloTime(done.done_at)}</Badge>
+                          <Badge tone="ok"><CheckCircle2 className="size-3" /> {osloTime(done.completed_at!)}</Badge>
+                        ) : started ? (
+                          <Badge tone="warn">Påbegynt</Badge>
                         ) : (
                           <Badge tone="warn">Ikke tatt</Badge>
                         )}

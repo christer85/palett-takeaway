@@ -2,6 +2,7 @@ import { getPrefs } from "@/lib/i18n/server";
 import { getAccess } from "@/lib/locations";
 import { createClient } from "@/lib/supabase/server";
 import { RewardsView } from "./RewardsView";
+import { isManagerRole } from "@/lib/roles";
 
 export const metadata = { title: "Bonus" };
 
@@ -18,7 +19,7 @@ export default async function RewardsPage() {
   return (
     <RewardsView
       crumbs={[dict.nav.gjester, dict.nav.bonus]}
-      canEdit={current!.role !== "employee"}
+      canEdit={isManagerRole(current!.role)}
       program={
         program.data ?? { is_active: false, earn_rate_bp: 500, min_redeem_ore: 5000, max_redeem_pct_bp: 5000, expires_after_days: 365, applies_to_channels: ["web", "pos"] }
       }

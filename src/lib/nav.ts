@@ -305,21 +305,30 @@ export const EMPLOYEE_PAGES = new Set<string>([
   "/internkontroll/allergener",
 ]);
 
-type Role = "full" | "leader" | "employee";
+/** Felles kjøkkenbruker (iPad): bare disse sidene, ingenting annet. */
+export const KITCHEN_PAGES = new Set<string>(["/internkontroll/ik-mat", "/internkontroll/handboker", "/internkontroll/avvik"]);
+export const KITCHEN_HOME = "/internkontroll/ik-mat";
 
-const leafVisible = (l: NavLeaf, role: Role) => role !== "employee" || (!l.managerOnly && EMPLOYEE_PAGES.has(l.href));
+type Role = "full" | "leader" | "employee" | "kitchen";
+
+const leafVisible = (l: NavLeaf, role: Role) =>
+  role === "kitchen" ? KITCHEN_PAGES.has(l.href) : role !== "employee" || (!l.managerOnly && EMPLOYEE_PAGES.has(l.href));
 
 /** Menyen slik den skal vises for en rolle (tomme grupper fjernes). */
 export function navFor(role: Role): NavGroup[] {
   return NAV.flatMap((g) => {
-    if (!g.children) return [g];
+    if (!g.children) return role === "kitchen" ? [] : [g];
     const children = g.children.filter((c) => leafVisible(c, role));
     return children.length ? [{ ...g, children }] : [];
   });
 }
 
-/** Kan rollen åpne denne stien? Sider utenfor menyen (profil, varsler) er åpne for alle. */
+/** Kan rollen åpne denne stien? Sider utenfor menyen (profil, varsler) er åpne for alle unntatt kjøkkenbrukeren. */
 export function canOpen(pathname: string, role: Role): boolean {
+  if (role === "kitchen") {
+    // Undersider (f.eks. /internkontroll/handboker/<id>) hører til siden over
+    return [...KITCHEN_PAGES].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  }
   if (role !== "employee") return true;
   const { leaf } = findNav(pathname);
   return leaf ? leafVisible(leaf, role) : true;

@@ -29,7 +29,7 @@ export default async function HandbookPage({ params, searchParams }: { params: P
     ? await supabase.from("ik_handbook_acks").select("user_id, acknowledged_at").eq("version_id", current.id)
     : { data: [] as { user_id: string; acknowledged_at: string }[] };
   const { data: users } = ctx.isManager
-    ? await supabase.from("user_access").select("user_id").eq("location_id", ctx.locationId).not("user_id", "is", null)
+    ? await supabase.from("user_access").select("user_id").eq("location_id", ctx.locationId).not("user_id", "is", null).neq("role", "kitchen")
     : { data: [] as { user_id: string | null }[] };
   const people = [...new Set((users ?? []).map((u) => u.user_id!).filter(Boolean))];
   const names = await userNames([...people, ...(versions ?? []).map((v) => v.published_by)]);
@@ -42,6 +42,7 @@ export default async function HandbookPage({ params, searchParams }: { params: P
       current={current}
       draft={draft}
       history={(versions ?? []).filter((v) => v.published_at).map((v) => ({ id: v.id, version_no: v.version_no, published_at: v.published_at!, by: names[v.published_by ?? ""] ?? null, change_note: v.change_note }))}
+      isKitchen={ctx.isKitchen}
       ackedByMe={!!(acks ?? []).find((a) => a.user_id === ctx.userId)}
       ackList={people.map((u) => ({ user_id: u, name: names[u] ?? "Ukjent", at: (acks ?? []).find((a) => a.user_id === u)?.acknowledged_at ?? null }))}
       startEditing={sp.rediger === "1"}

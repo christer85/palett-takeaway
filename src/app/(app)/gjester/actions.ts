@@ -4,13 +4,14 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
 import type { SalesChannel } from "@/lib/orders";
+import { isManagerRole } from "@/lib/roles";
 
 export type Result = { ok: boolean; message: string };
 const deny: Result = { ok: false, message: "Du har ikke tilgang til å endre dette." };
 
 async function leader() {
   const { current } = await getAccess();
-  return current && current.role !== "employee" ? current : null;
+  return current && isManagerRole(current.role) ? current : null;
 }
 
 // Kunder -------------------------------------------------------------------

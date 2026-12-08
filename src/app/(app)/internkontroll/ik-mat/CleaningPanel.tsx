@@ -4,8 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Clock, ClipboardList, Loader2, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import { ikDateTime } from "@/lib/ik";
-import { addDays, osloDateString } from "@/lib/format";
-import { mondayOf } from "@/lib/period";
+import { osloDateString } from "@/lib/format";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardTitle } from "@/components/ui/Card";
@@ -16,134 +15,139 @@ import { Switch } from "@/components/ui/Switch";
 import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
-import { archiveSetup, logCleaning, removeLog, saveChecklist } from "./actions";
-import { FREQ, TIMING, type Checklist, type CleaningLog, type Freq, type Timing } from "./types";
+import { WhoPicker, whoName, type Staff } from "@/components/ik/WhoPicker";
+import { archiveSetup, completeCleaning, saveChecklist, tickCleaning } from "./actions";
+import { FREQ, TIMING, WEEKDAYS, occurrence, type Checklist, type CleaningLog, type Freq, type Timing } from "./types";
 
-/** Første dato i inneværende periode for en hyppighet (Oslo-dato) */
-function periodStart(freq: Freq, today: string) {
-  switch (freq) {
-    case "daglig": return today;
-    case "ukentlig": return mondayOf(today);
-    case "manedlig": return today.slice(0, 8) + "01";
-    case "kvartalsvis": return addDays(today, -91);
-    case "halvarlig": return addDays(today, -182);
-    case "arlig": return addDays(today, -364);
-  }
-}
+const freqLabel = (l: Checklist) => (l.timing ? TIMING[l.timing] : l.frequency === "ukentlig" && l.weekday ? `Hver ${WEEKDAYS[l.weekday - 1]}` : FREQ[l.frequency]);
 
-export function CleaningPanel({ isManager, checklists, logs, names }: { isManager: boolean; checklists: Checklist[]; logs: CleaningLog[]; names: Record<string, string> }) {
-  const router = useRouter();
-  const [doing, setDoing] = useState<Checklist | null>(null);
+export function CleaningPanel({ isManager, isKitchen, checklists, logs, names, staff, myEmployeeId }: {
+  isManager: boolean; isKitchen: boolean; checklists: Checklist[]; logs: CleaningLog[]; names: Record<string, string>; staff: Staff[]; myEmployeeId: string | null;
+}) {
+  const [doing, setDoing] = useState<{ list: Checklist; period: string; progress: string[] } | null>(null);
   const [setup, setSetup] = useState(false);
-  const [, start] = useTransition();
   const today = osloDateString();
   const active = checklists.filter((l) => l.is_active);
 
+  // Hva skal gjøres nå (i dag eller forfalt), og hva er sist fullført
+  const due = useMemo(
+    () => active.map((l) => ({ l, o: occurrence(l, logs, today) })).filter((x) => x.o) as { l: Checklist; o: NonNullable<ReturnType<typeof occurrence>> }[],
+    [active, logs, today],
+  );
   const lastDone = useMemo(() => {
     const m = new Map<string, CleaningLog>();
-    for (const l of logs) if (!m.has(l.checklist_id)) m.set(l.checklist_id, l);
+    for (const g of logs) if (g.completed_at && !m.has(g.checklist_id)) m.set(g.checklist_id, g);
     return m;
   }, [logs]);
+  const notDue = active.filter((l) => !due.some((d) => d.l.id === l.id));
 
   return (
     <div className="space-y-6">
       <div className="flex items-center">
-        <p className="text-sm text-muted">Kryss av punktene etter hvert renhold.</p>
+        <p className="text-sm text-muted">Kryss av punktene etter hvert. Hvert punkt lagres med en gang.</p>
         {isManager && <Button className="ml-auto" onClick={() => setSetup(true)}><Settings2 className="size-4" /> Lister</Button>}
       </div>
 
       {active.length === 0 ? (
         <Card className="p-0"><EmptyState icon={ClipboardList} title="Ingen renholdslister" text="En leder må lage listene først." /></Card>
+      ) : due.length === 0 ? (
+        <Card className="p-0"><EmptyState icon={CheckCircle2} title="Alt er gjort" text="Ingen lister skal tas nå." /></Card>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {active.map((l) => {
+          {due.map(({ l, o }) => {
+            const started = o.progress?.items_done.length ?? 0;
             const last = lastDone.get(l.id);
-            const doneNow = last && osloDateString(new Date(last.done_at)) >= periodStart(l.frequency, today);
             return (
-              <button key={l.id} onClick={() => setDoing(l)}
-                className={cn("rounded-[var(--radius-card)] border bg-card p-4 text-left hover:bg-card-muted/60", doneNow ? "border-line" : "border-warn-fg/60")}>
+              <button key={l.id} onClick={() => setDoing({ list: l, period: o.period, progress: o.progress?.items_done ?? [] })}
+                className={cn("rounded-[var(--radius-card)] border bg-card p-4 text-left hover:bg-card-muted/60", o.overdue ? "border-crit-fg/60" : "border-warn-fg/60")}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold">{l.name}</span>
-                  {doneNow ? <Badge tone="ok"><CheckCircle2 className="size-3" /> Utført</Badge> : <Badge tone="warn"><Clock className="size-3" /> Skal gjøres</Badge>}
+                  {o.overdue ? <Badge tone="crit"><Clock className="size-3" /> {o.dueLabel}</Badge> : <Badge tone="warn"><Clock className="size-3" /> {o.dueLabel}</Badge>}
                 </div>
-                <p className="mt-0.5 text-[12px] text-muted">{l.timing ? TIMING[l.timing] : FREQ[l.frequency]}{l.area && ` · ${l.area}`} · {l.items.length} punkter</p>
-                <p className="mt-3 text-[12px] text-muted">{last ? `Sist: ${ikDateTime(last.done_at)} · ${names[last.created_by ?? ""] ?? ""}` : "Ikke utført siste 30 dager"}</p>
+                <p className="mt-0.5 text-[12px] text-muted">{freqLabel(l)}{l.area && ` · ${l.area}`} · {l.items.length} punkter</p>
+                <p className="mt-3 text-[12px] text-muted">
+                  {started > 0 ? `Påbegynt: ${started} av ${l.items.length} gjort` : last ? `Sist fullført: ${ikDateTime(last.completed_at!)} · ${whoName(last.performed_by, last.created_by, staff, names)}` : "Ikke fullført ennå"}
+                </p>
               </button>
             );
           })}
         </div>
       )}
 
-      <Card className="p-0">
-        <div className="border-b border-line px-4 py-3"><CardTitle>Siste 30 dager</CardTitle></div>
-        {logs.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-muted">Ingen registreringer.</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {logs.slice(0, 150).map((g) => {
-              const list = checklists.find((l) => l.id === g.checklist_id);
-              const total = list?.items.length ?? g.items_done.length;
-              return (
-                <li key={g.id} className="flex items-start gap-3 px-4 py-2.5 text-[13px]">
-                  <span className="w-36 shrink-0 text-muted tabular-nums">{ikDateTime(g.done_at)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="font-medium">{list?.name ?? "Slettet liste"}</span>
-                    <span className={cn("ml-2 tabular-nums", g.items_done.length < total ? "text-warn-fg" : "text-muted")}>{g.items_done.length}/{total}</span>
-                    <span className="text-muted"> · {names[g.created_by ?? ""] ?? "–"}</span>
-                    {g.comment && <span className="block text-muted">«{g.comment}»</span>}
-                  </span>
-                  {isManager && (
-                    <button aria-label="Fjern registrering" className="rounded p-1 text-muted hover:text-crit-fg"
-                      onClick={() => start(async () => { const r = await removeLog("ik_cleaning_logs", g.id); toast(r.message, r.ok ? "ok" : "error"); if (r.ok) router.refresh(); })}>
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
+      {notDue.length > 0 && (
+        <p className="text-[12px] text-muted">
+          Ikke aktuelle nå: {notDue.map((l) => `${l.name} (${freqLabel(l).toLowerCase()})`).join(", ")}.
+        </p>
+      )}
 
-      {doing && <DoChecklist list={doing} onClose={() => setDoing(null)} />}
+      {doing && (
+        <DoChecklist list={doing.list} period={doing.period} initialDone={doing.progress} staff={staff} isKitchen={isKitchen} myEmployeeId={myEmployeeId} onClose={() => setDoing(null)} />
+      )}
       {setup && <ChecklistsSheet checklists={checklists} onClose={() => setSetup(false)} />}
     </div>
   );
 }
 
-export function DoChecklist({ list, onClose }: { list: Checklist; onClose: () => void }) {
+/**
+ * Ta en sjekkliste. Hvert punkt lagres med en gang det krysses av, så ingenting går tapt
+ * om listen ikke blir fullført. «Ferdig» fullfører; mangler noe, må det skrives en kommentar.
+ */
+export function DoChecklist({ list, period, initialDone, staff, isKitchen, myEmployeeId, onClose }: {
+  list: Checklist; period: string; initialDone: string[]; staff: Staff[]; isKitchen: boolean; myEmployeeId: string | null; onClose: () => void;
+}) {
   const router = useRouter();
-  const [done, setDone] = useState<string[]>([]);
+  const [done, setDone] = useState<string[]>(initialDone);
   const [comment, setComment] = useState("");
+  const [who, setWho] = useState(isKitchen ? "" : myEmployeeId ?? "");
+  const [saving, setSaving] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const all = done.length === list.items.length;
-  const toggle = (i: string) => setDone((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]));
+  const needWho = isKitchen && !who;
+
+  const toggle = (i: string) => {
+    if (needWho) return toast("Velg navnet ditt først.", "error");
+    const on = !done.includes(i);
+    setDone((d) => (on ? [...d, i] : d.filter((x) => x !== i)));
+    setSaving(i);
+    start(async () => {
+      const r = await tickCleaning(list.id, period, i, on, who || null);
+      setSaving(null);
+      if (!r.ok) {
+        setDone((d) => (on ? d.filter((x) => x !== i) : [...d, i]));
+        toast(r.message, "error");
+      }
+    });
+  };
+  const close = () => {
+    router.refresh();
+    onClose();
+  };
 
   return (
-    <Sheet open onClose={onClose} title={list.name} subtitle={`${list.timing ? TIMING[list.timing] : FREQ[list.frequency]}${list.area ? ` · ${list.area}` : ""}`}
+    <Sheet open onClose={close} title={list.name} subtitle={`${freqLabel(list)}${list.area ? ` · ${list.area}` : ""}`}
       footer={<>
-        <Button onClick={onClose} className="h-11 flex-1 sm:flex-none">Avbryt</Button>
-        <Button variant="primary" className="h-11 flex-1 sm:ml-auto sm:flex-none" disabled={pending || !done.length}
-          onClick={() => start(async () => { const r = await logCleaning(list.id, done, comment); toast(r.message, r.ok ? "ok" : "error"); if (r.ok) { router.refresh(); onClose(); } })}>
-          {pending && <Loader2 className="size-4 animate-spin" />} Ferdig ({done.length}/{list.items.length})
+        <Button onClick={close} className="h-11 flex-1 sm:flex-none">{done.length ? "Lukk (lagret)" : "Avbryt"}</Button>
+        <Button variant="primary" className="h-11 flex-1 sm:ml-auto sm:flex-none" disabled={pending || !done.length || needWho}
+          onClick={() => start(async () => { const r = await completeCleaning(list.id, period, comment, who || null); toast(r.message, r.ok ? "ok" : "error"); if (r.ok) close(); })}>
+          {pending && !saving && <Loader2 className="size-4 animate-spin" />} Ferdig ({done.length}/{list.items.length})
         </Button>
       </>}>
       <div className="space-y-4">
+        {(isKitchen || staff.length > 0) && <WhoPicker staff={staff} value={who} onChange={setWho} required={isKitchen} id={`who-${list.id}`} />}
         <ul className="space-y-2">
           {list.items.map((i) => {
             const on = done.includes(i);
             return (
               <li key={i}>
-                <button type="button" onClick={() => toggle(i)} aria-pressed={on}
+                <button type="button" onClick={() => toggle(i)} aria-pressed={on} disabled={saving === i}
                   className={cn("flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left text-[15px]", on ? "border-ok-fg/40 bg-ok-bg" : "border-line hover:bg-card-muted")}>
-                  {on ? <CheckCircle2 className="size-6 shrink-0 text-ok-fg" /> : <span className="size-6 shrink-0 rounded-full border-2 border-line" />}
+                  {saving === i ? <Loader2 className="size-6 shrink-0 animate-spin text-muted" /> : on ? <CheckCircle2 className="size-6 shrink-0 text-ok-fg" /> : <span className="size-6 shrink-0 rounded-full border-2 border-line" />}
                   {i}
                 </button>
               </li>
             );
           })}
         </ul>
-        <Button variant="ghost" className="h-8 px-2 text-[13px]" onClick={() => setDone(all ? [] : [...list.items])}>{all ? "Fjern alle" : "Kryss av alle"}</Button>
         <div>
           <label htmlFor="cl-comment" className="mb-1.5 block text-sm font-medium">Kommentar {all ? "(valgfritt)" : "(påkrevd hvis noe ikke er gjort)"}</label>
           <input id="cl-comment" className={inputClass} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} />
@@ -185,6 +189,7 @@ function ChecklistForm({ list, onDone }: { list: Checklist | null; onDone: () =>
   const [area, setArea] = useState(list?.area ?? "");
   const [freq, setFreq] = useState<Freq>(list?.frequency ?? "daglig");
   const [timing, setTiming] = useState<Timing>(list?.timing ?? null);
+  const [weekday, setWeekday] = useState<number | null>(list?.weekday ?? null);
   const [items, setItems] = useState<string[]>(list?.items.length ? list.items : [""]);
   const [active, setActive] = useState(list?.is_active ?? true);
   const [confirm, setConfirm] = useState(false);
@@ -209,6 +214,16 @@ function ChecklistForm({ list, onDone }: { list: Checklist | null; onDone: () =>
           </select>
         </div>
       </div>
+      {!timing && freq === "ukentlig" && (
+        <div>
+          <label htmlFor="c-weekday" className={label}>Ukedag</label>
+          <select id="c-weekday" className={inputClass} value={weekday ?? ""} onChange={(e) => setWeekday(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Velg dag</option>
+            {WEEKDAYS.map((d, i) => <option key={d} value={i + 1}>{d[0].toUpperCase() + d.slice(1)}</option>)}
+          </select>
+          <p className="mt-1.5 text-[12px] text-muted">Vises bare den dagen. Blir den ikke gjort, står den som forfalt til den er gjort.</p>
+        </div>
+      )}
       <div>
         <label htmlFor="c-timing" className={label}>Når</label>
         <select id="c-timing" className={inputClass} value={timing ?? ""} onChange={(e) => setTiming((e.target.value || null) as Timing)}>
@@ -240,7 +255,7 @@ function ChecklistForm({ list, onDone }: { list: Checklist | null; onDone: () =>
         {list && <Button variant="ghost" className="text-crit-fg" onClick={() => setConfirm(true)}><Trash2 className="size-4" /> Fjern</Button>}
         <Button className="ml-auto" onClick={onDone}>Tilbake</Button>
         <Button variant="primary" disabled={pending}
-          onClick={() => start(async () => { const r = await saveChecklist({ id: list?.id, name, area, frequency: freq, items, is_active: active, timing }); toast(r.message, r.ok ? "ok" : "error"); if (r.ok) { router.refresh(); onDone(); } })}>
+          onClick={() => start(async () => { const r = await saveChecklist({ id: list?.id, name, area, frequency: freq, items, is_active: active, timing, weekday }); toast(r.message, r.ok ? "ok" : "error"); if (r.ok) { router.refresh(); onDone(); } })}>
           {pending && <Loader2 className="size-4 animate-spin" />} Lagre
         </Button>
       </div>

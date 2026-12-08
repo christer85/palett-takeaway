@@ -4,6 +4,7 @@ import { getRefunds, getStats, getTillDays } from "@/lib/data/stats";
 import { mondayOf, mondayOfWeekKey } from "@/lib/period";
 import { addDays, osloDateString } from "@/lib/format";
 import { SettlementView } from "./SettlementView";
+import { isManagerRole } from "@/lib/roles";
 
 export const metadata = { title: "Oppgjør" };
 
@@ -32,7 +33,7 @@ export default async function SettlementPage({ searchParams }: PageProps<"/salg/
       all={all}
       refunds={refunds}
       tillDays={tillDays}
-      canExport={current!.role !== "employee"}
+      canExport={isManagerRole(current!.role)}
     />
   );
 }

@@ -14,13 +14,14 @@ import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
 import { addAccess, removeAccess, resendInvite, updateRole } from "./actions";
 
-type Role = "full" | "leader" | "employee";
+type Role = "full" | "leader" | "employee" | "kitchen";
 type Person = { id: string; phone: string | null; email: string | null; role: Role; active: boolean; me: boolean; name: string | null; isEmployee: boolean; created_at: string };
 
 const ROLE_TEXT: Record<Role, string> = {
   full: "Alt, også butikkinfo, betaling, lønn og tilgang.",
   leader: "Meny, ordrer, statistikk, kunder og vaktplan for egne avdelinger.",
   employee: "Ordrer og kjøkken, egen vaktplan og stempling.",
+  kitchen: "Felles innlogging for iPaden på kjøkkenet: bare IK-Mat, Håndbøker og Avvik. Den som registrerer, velger navnet sitt.",
 };
 
 export function AccessView({ crumbs, people, canEdit, roleLabels }: { crumbs: string[]; people: Person[]; canEdit: boolean; roleLabels: Record<Role, string> }) {
@@ -41,14 +42,14 @@ export function AccessView({ crumbs, people, canEdit, roleLabels }: { crumbs: st
       }
     });
 
-  const order: Role[] = ["full", "leader", "employee"];
+  const order: Role[] = ["full", "leader", "employee", "kitchen"];
   const sorted = [...people].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || (a.name ?? "~").localeCompare(b.name ?? "~", "nb"));
 
   return (
     <>
       <PageHeader crumbs={crumbs} actions={canEdit && <Button variant="primary" onClick={() => setAdding(true)}><Plus className="size-4" /> Gi tilgang</Button>} />
       <div className="mx-auto w-full max-w-4xl space-y-6 p-4 sm:p-6 lg:p-8">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {order.map((r) => (
             <Card key={r} className="p-4">
               <div className="flex items-center justify-between">

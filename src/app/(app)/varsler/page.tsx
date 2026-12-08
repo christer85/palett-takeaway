@@ -3,6 +3,7 @@ import { getAccess } from "@/lib/locations";
 import { createClient } from "@/lib/supabase/server";
 import { NOTIFICATION_FIELDS } from "@/lib/notifications";
 import { NotificationsView } from "./NotificationsView";
+import { isManagerRole } from "@/lib/roles";
 
 export const metadata = { title: "Varsler" };
 
@@ -23,7 +24,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       items={list.data ?? []}
       off={prefs.data?.off ?? []}
       pushOff={prefs.data?.push_off ?? []}
-      isManager={access.current!.role !== "employee"}
+      isManager={isManagerRole(access.current!.role)}
       checkHour={settings.data?.daily_check_hour ?? 14}
     />
   );

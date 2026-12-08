@@ -18,7 +18,7 @@ import { acknowledge, archiveHandbook, saveAndPublish, saveDraft, updateHandbook
 
 type Version = { id: string; version_no: number; content: string | null; change_note: string | null; requires_ack: boolean; published_at: string | null };
 
-export function HandbookView({ crumbs, isManager, book, current, draft, history, ackedByMe, ackList, startEditing }: {
+export function HandbookView({ crumbs, isManager, book, current, draft, history, ackedByMe, ackList, startEditing, isKitchen = false }: {
   crumbs: string[];
   isManager: boolean;
   book: { id: string; title: string; category: string };
@@ -26,6 +26,7 @@ export function HandbookView({ crumbs, isManager, book, current, draft, history,
   draft: Version | null;
   history: { id: string; version_no: number; published_at: string; by: string | null; change_note: string | null }[];
   ackedByMe: boolean;
+  isKitchen?: boolean;
   ackList: { user_id: string; name: string; at: string | null }[];
   startEditing: boolean;
 }) {
@@ -59,7 +60,10 @@ export function HandbookView({ crumbs, isManager, book, current, draft, history,
             <Card>
               <p className="mb-4 text-[13px] text-muted">{HANDBOOK_CATEGORY[book.category] ?? book.category} · versjon {current.version_no} · publisert {ikDate(current.published_at)}</p>
               <SimpleText text={current.content ?? ""} />
-              {current.requires_ack && (
+              {current.requires_ack && isKitchen && (
+                <p className="mt-8 rounded-2xl bg-card-muted p-4 text-sm text-muted">Denne håndboken må bekreftes lest. Det gjør hver ansatt på sin egen innlogging (Min side), ikke på kjøkkenets felles bruker.</p>
+              )}
+              {current.requires_ack && !isKitchen && (
                 <div className={cn("mt-8 flex flex-wrap items-center gap-3 rounded-2xl p-4", ackedByMe ? "bg-ok-bg" : "bg-card-muted")}>
                   {ackedByMe ? (
                     <p className="flex items-center gap-2 text-sm font-medium text-ok-fg"><CheckCircle2 className="size-5" /> Du har lest og forstått denne versjonen.</p>

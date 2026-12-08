@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
+import { isManagerRole } from "@/lib/roles";
 
 type Result = { ok: boolean; message: string };
 const fail = (message: string): Result => ({ ok: false, message });
@@ -10,7 +11,7 @@ const isDate = (s: string | null | undefined) => !!s && /^\d{4}-\d{2}-\d{2}$/.te
 
 async function manager() {
   const { current, userId } = await getAccess();
-  if (!current || !userId || current.role === "employee") return null;
+  if (!current || !userId || !isManagerRole(current.role)) return null;
   return { loc: current.id, userId, supabase: await createClient() };
 }
 

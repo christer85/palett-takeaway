@@ -48,9 +48,9 @@ export default async function InspectionReport({ searchParams }: { searchParams:
     supabase.from("ik_certifications").select("employee_id, title, taken_on, expires_on").eq("location_id", loc).is("deleted_at", null).order("title"),
     food ? supabase.from("ik_cold_units").select("id, name, kind, min_c, max_c").eq("location_id", loc).is("deleted_at", null).order("sort_order") : Promise.resolve({ data: [] }),
     food ? supabase.from("ik_temperature_logs").select("unit_id, value_c, measured_at").eq("location_id", loc).is("deleted_at", null).gte("measured_at", fromTs).lt("measured_at", toTs).order("measured_at").limit(10000) : Promise.resolve({ data: [] }),
-    food ? supabase.from("ik_goods_receipts").select("received_at, supplier, items, temperature_c, packaging_ok, dates_ok, labelling_ok, accepted, comment").eq("location_id", loc).is("deleted_at", null).gte("received_at", fromTs).lt("received_at", toTs).order("received_at") : Promise.resolve({ data: [] }),
+    food ? supabase.from("ik_goods_receipts").select("received_at, supplier, items, temperature_c, packaging_ok, dates_ok, labelling_ok, accepted, comment, performed_by").eq("location_id", loc).is("deleted_at", null).gte("received_at", fromTs).lt("received_at", toTs).order("received_at") : Promise.resolve({ data: [] }),
     food ? supabase.from("ik_cleaning_checklists").select("id, name, frequency, items").eq("location_id", loc).is("deleted_at", null).order("sort_order") : Promise.resolve({ data: [] }),
-    food ? supabase.from("ik_cleaning_logs").select("checklist_id, done_at, items_done").eq("location_id", loc).is("deleted_at", null).gte("done_at", fromTs).lt("done_at", toTs).order("done_at") : Promise.resolve({ data: [] }),
+    food ? supabase.from("ik_cleaning_logs").select("checklist_id, done_at, items_done, completed_at").eq("location_id", loc).is("deleted_at", null).gte("done_at", fromTs).lt("done_at", toTs).order("done_at") : Promise.resolve({ data: [] }),
     supabase.from("ik_activity_occurrences").select("due_date, status, done_at, comment, ik_activities (title, category)").eq("location_id", loc).is("deleted_at", null).gte("due_date", from).lte("due_date", to).order("due_date"),
     food ? supabase.from("products").select("name, allergens, may_contain, categories (name)").eq("location_id", loc).eq("kind", "product").eq("is_active", true).order("name") : Promise.resolve({ data: [] }),
   ]);
@@ -58,12 +58,21 @@ export default async function InspectionReport({ searchParams }: { searchParams:
   const emp = (id: string | null | undefined) => ctx.employees.find((e) => e.id === id)?.name ?? "Ikke satt";
   const userCount = new Set((access.data ?? []).map((a) => a.user_id)).size;
   const printedBy = (await userNames([ctx.userId]))[ctx.userId] ?? "";
+  const riskFiles = (await supabase.from("ik_attachments").select("entity_id, file_name").eq("location_id", loc).eq("entity", "risiko").is("deleted_at", null)).data ?? [];
   const bookCats = kind === "mattilsynet" ? ["ikmat"] : kind === "arbeidstilsynet" ? ["hms", "personal", "annet"] : ["hms", "ikmat", "personal", "annet"];
   const occList = ((occ.data ?? []) as unknown as { due_date: string; status: string; done_at: string | null; comment: string | null; ik_activities: { title: string; category: IkCategory } | null }[])
     .filter((o) => o.ik_activities && cats.includes(o.ik_activities.category));
   const unitList = (units.data ?? []) as { id: string; name: string; kind: string; min_c: number; max_c: number }[];
   const tempList = (temps.data ?? []) as { unit_id: string; value_c: number; measured_at: string }[];
   const days = [...new Set(tempList.map((l) => osloDateString(new Date(l.measured_at))))].sort();
+  // Skiller «ingen avvik» (kontroller er gjort) fra «ingen registreringer» (ingenting logget)
+  const nTemps = tempList.length;
+  const nReceipts = receipts.data?.length ?? 0;
+  const nCleaning = cleaning.data?.length ?? 0;
+  const nActivities = occList.filter((o) => o.done_at).length;
+  const nControls = nTemps + nReceipts + nCleaning + nActivities;
+  const controlsText = [nTemps && `${nTemps} temperaturmålinger`, nReceipts && `${nReceipts} varemottak`, nCleaning && `${nCleaning} renhold`, nActivities && `${nActivities} aktiviteter i årshjulet`].filter(Boolean).join(", ");
+  const nothing = <p className="font-semibold">Ingen registreringer i perioden.</p>;
 
   const title = kind === "mattilsynet" ? "Internkontroll mattrygghet – rapport til Mattilsynet" : kind === "arbeidstilsynet" ? "Internkontroll HMS – rapport til Arbeidstilsynet" : "Internkontroll – samlet rapport";
   let n = 0;
@@ -100,7 +109,13 @@ export default async function InspectionReport({ searchParams }: { searchParams:
         </tbody></table>
 
         {sec(<>Avvik i perioden ({deviations.data?.length ?? 0})</>)}
-        {!deviations.data?.length ? <p>Ingen avvik registrert i perioden.</p> : (
+        {!deviations.data?.length ? (
+          nControls > 0 ? (
+            <p>Ingen avvik registrert. Det er gjort kontroller i perioden: {controlsText}.</p>
+          ) : (
+            <p className="font-semibold">Ingen registreringer i perioden. Det er ikke logget kontroller, så rapporten kan ikke vise at alt er i orden.</p>
+          )
+        ) : (
           <table className="w-full border-collapse">
             <thead><tr><th className={th}>Nr.</th><th className={th}>Dato</th><th className={th}>Kategori</th><th className={th}>Avvik</th><th className={th}>Alvor</th><th className={th}>Strakstiltak / årsak</th><th className={th}>Tiltak</th><th className={th}>Status</th></tr></thead>
             <tbody>
@@ -126,7 +141,10 @@ export default async function InspectionReport({ searchParams }: { searchParams:
           return (
             <div key={r.id} className="mb-4 break-inside-avoid">
               <p className="font-semibold">{r.title}{r.area && ` – ${r.area}`} <span className="font-normal">· gjennomgått {ikDate(r.reviewed_on)} · neste revisjon {ikDate(r.next_review_on)} · {r.approved_at ? `godkjent ${ikDate(r.approved_at)}` : "ikke godkjent"}</span></p>
-              <table className="mt-1 w-full border-collapse">
+              {riskFiles.some((f) => f.entity_id === r.id) && (
+                <p className="mt-0.5">Vedlegg: {riskFiles.filter((f) => f.entity_id === r.id).map((f) => f.file_name).join(", ")} (følger som eget dokument)</p>
+              )}
+              {items.length > 0 && <table className="mt-1 w-full border-collapse">
                 <thead><tr><th className={th}>Fare</th><th className={th}>S</th><th className={th}>K</th><th className={th}>Risiko</th><th className={th}>Eksisterende tiltak</th><th className={th}>Nye tiltak</th></tr></thead>
                 <tbody>{items.map((i, k) => (
                   <tr key={k}>
@@ -136,7 +154,7 @@ export default async function InspectionReport({ searchParams }: { searchParams:
                     <td className={td}>{(i.ik_risk_actions ?? []).filter((a) => !a.deleted_at).map((a, j) => <div key={j}>{a.done_at ? "✓" : "○"} {a.description}{a.due_date && !a.done_at ? ` (frist ${ikDate(a.due_date)})` : ""}</div>)}</td>
                   </tr>
                 ))}</tbody>
-              </table>
+              </table>}
             </div>
           );
         })}
@@ -179,19 +197,23 @@ export default async function InspectionReport({ searchParams }: { searchParams:
                     ))}</tbody>
                   </table>
                 )}
-                <p className="mt-1 text-[11px] text-gray-600">Understreket = utenfor grensen (avvik opprettes automatisk).</p>
+                {nTemps === 0 ? nothing : (
+                  tempList.every((x) => { const u = unitList.find((y) => y.id === x.unit_id); return !u || (x.value_c >= u.min_c && x.value_c <= u.max_c); })
+                    ? <p className="mt-1">Ingen avvik registrert – alle {nTemps} målinger var innenfor grensen.</p>
+                    : <p className="mt-1 text-[11px] text-gray-600">Understreket = utenfor grensen (avvik opprettes automatisk).</p>
+                )}
               </>
             )}
 
             {sec(<>Varemottak ({receipts.data?.length ?? 0})</>)}
-            {!receipts.data?.length ? <p>Ingen varemottak registrert i perioden.</p> : (
+            {!receipts.data?.length ? nothing : (
               <table className="w-full border-collapse">
-                <thead><tr><th className={th}>Dato</th><th className={th}>Leverandør</th><th className={th}>Varer</th><th className={th}>°C</th><th className={th}>Emballasje</th><th className={th}>Holdbarhet</th><th className={th}>Merking</th><th className={th}>Mottatt</th><th className={th}>Kommentar</th></tr></thead>
-                <tbody>{(receipts.data as { received_at: string; supplier: string; items: string | null; temperature_c: number | null; packaging_ok: boolean; dates_ok: boolean; labelling_ok: boolean; accepted: boolean; comment: string | null }[]).map((r, i) => (
+                <thead><tr><th className={th}>Dato</th><th className={th}>Leverandør</th><th className={th}>Varer</th><th className={th}>°C</th><th className={th}>Emballasje</th><th className={th}>Holdbarhet</th><th className={th}>Merking</th><th className={th}>Mottatt</th><th className={th}>Kommentar</th><th className={th}>Utført av</th></tr></thead>
+                <tbody>{(receipts.data as { received_at: string; supplier: string; items: string | null; temperature_c: number | null; packaging_ok: boolean; dates_ok: boolean; labelling_ok: boolean; accepted: boolean; comment: string | null; performed_by: string | null }[]).map((r, i) => (
                   <tr key={i} className="break-inside-avoid">
                     <td className={td + " whitespace-nowrap"}>{ikDate(r.received_at)}</td><td className={td}>{r.supplier}</td><td className={td}>{r.items ?? ""}</td><td className={td}>{t(r.temperature_c)}</td>
                     <td className={td}>{r.packaging_ok ? "OK" : "Avvik"}</td><td className={td}>{r.dates_ok ? "OK" : "Avvik"}</td><td className={td}>{r.labelling_ok ? "OK" : "Avvik"}</td>
-                    <td className={td}>{r.accepted ? "Ja" : "Avvist"}</td><td className={td}>{r.comment ?? ""}</td>
+                    <td className={td}>{r.accepted ? "Ja" : "Avvist"}</td><td className={td}>{r.comment ?? ""}</td><td className={td}>{ctx.employees.find((e) => e.id === r.performed_by)?.name ?? ""}</td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -202,12 +224,16 @@ export default async function InspectionReport({ searchParams }: { searchParams:
               <table className="w-full border-collapse">
                 <thead><tr><th className={th}>Liste</th><th className={th}>Hyppighet</th><th className={th}>Ganger utført</th><th className={th}>Ufullstendige</th><th className={th}>Sist utført</th></tr></thead>
                 <tbody>{(lists.data as { id: string; name: string; frequency: string; items: string[] }[]).map((l) => {
-                  const done = (cleaning.data as { checklist_id: string; done_at: string; items_done: string[] }[] ?? []).filter((c) => c.checklist_id === l.id);
-                  const partial = done.filter((c) => (c.items_done?.length ?? 0) < (l.items?.length ?? 0)).length;
-                  return <tr key={l.id}><td className={td}>{l.name}</td><td className={td}>{l.frequency}</td><td className={td}>{done.length}</td><td className={td}>{partial}</td><td className={td}>{done.length ? ikDateTime(done[done.length - 1].done_at) : "–"}</td></tr>;
+                  const logs = (cleaning.data as { checklist_id: string; done_at: string; items_done: string[]; completed_at: string | null }[] ?? []).filter((c) => c.checklist_id === l.id);
+                  // Fullført med alle punkter = utført. Påbegynt eller fullført med mangler = ufullstendig.
+                  const full = logs.filter((c) => c.completed_at && (c.items_done?.length ?? 0) >= (l.items?.length ?? 0));
+                  const partial = logs.length - full.length;
+                  const lastDone = logs.filter((c) => c.completed_at).at(-1);
+                  return <tr key={l.id}><td className={td}>{l.name}</td><td className={td}>{l.frequency}</td><td className={td}>{full.length}</td><td className={td}>{partial}</td><td className={td}>{lastDone ? ikDateTime(lastDone.completed_at!) : "–"}</td></tr>;
                 })}</tbody>
               </table>
             )}
+            {(lists.data?.length ?? 0) > 0 && nCleaning === 0 && nothing}
 
             {sec(<>Allergener</>)}
             {(() => {

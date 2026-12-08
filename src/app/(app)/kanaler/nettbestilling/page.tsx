@@ -7,6 +7,7 @@ import { webReadiness } from "@/lib/data/channels";
 import { webSettings } from "@/lib/channels";
 import { addDays, osloDateString } from "@/lib/format";
 import { WebChannelView } from "./WebChannelView";
+import { isManagerRole } from "@/lib/roles";
 
 export const metadata = { title: "Nettbestilling" };
 
@@ -35,7 +36,7 @@ export default async function WebChannelPage() {
     <WebChannelView
       crumbs={[dict.nav.kanaler, dict.nav.nettbestilling]}
       lang={lang}
-      canEdit={current!.role !== "employee"}
+      canEdit={isManagerRole(current!.role)}
       status={channel.data?.status ?? "unpublished"}
       publishedAt={channel.data?.published_at ?? null}
       guestMessage={channel.data?.guest_message ?? ""}

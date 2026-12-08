@@ -3,6 +3,7 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
+import { isManagerRole } from "@/lib/roles";
 
 /** Hvem er innlogget, hvilket sted og firma, og hva kan de gjøre i Lager. */
 export const getStockContext = cache(async () => {
@@ -18,7 +19,7 @@ export const getStockContext = cache(async () => {
     /** Full tilgang: varer, priser og leverandører */
     isAdmin: current.role === "full",
     /** Leder eller full: bestillinger og min/maks */
-    isManager: current.role !== "employee",
+    isManager: isManagerRole(current.role),
   };
 });
 export type StockContext = Awaited<ReturnType<typeof getStockContext>>;

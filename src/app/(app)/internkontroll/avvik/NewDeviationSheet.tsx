@@ -11,11 +11,13 @@ import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
 import { createDeviation } from "../actions";
+import { WhoPicker } from "@/components/ik/WhoPicker";
 import { PhotoPicker, uploadDeviationFiles } from "./PhotoPicker";
 
 const label = "mb-1.5 block text-sm font-medium";
 
-export function NewDeviationSheet({ ctx, onClose, onCreated }: { ctx: Pick<IkContext, "isManager" | "employees">; onClose: () => void; onCreated: (id: string) => void }) {
+export function NewDeviationSheet({ ctx, onClose, onCreated }: { ctx: Pick<IkContext, "isManager" | "employees" | "isKitchen" | "staff">; onClose: () => void; onCreated: (id: string) => void }) {
+  const [who, setWho] = useState("");
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<IkCategory | null>(null);
@@ -35,6 +37,7 @@ export function NewDeviationSheet({ ctx, onClose, onCreated }: { ctx: Pick<IkCon
     e.preventDefault();
     if (!title.trim()) return setError("Skriv en kort overskrift.");
     if (!category) return setError("Velg hva avviket gjelder.");
+    if (ctx.isKitchen && !who) return setError("Velg navnet ditt under «Meldt av».");
     setError(null);
     start(async () => {
       const r = await createDeviation({
@@ -48,6 +51,7 @@ export function NewDeviationSheet({ ctx, onClose, onCreated }: { ctx: Pick<IkCon
         responsible_id: responsible || null,
         due_date: due || null,
         person_involved: person,
+        performed_by: who || null,
       });
       if (!r.ok || !r.id) return setError(r.message);
       if (files.length) {
@@ -127,6 +131,8 @@ export function NewDeviationSheet({ ctx, onClose, onCreated }: { ctx: Pick<IkCon
           <label htmlFor="d-imm" className={label}>Hva ble gjort med en gang?</label>
           <textarea id="d-imm" rows={2} className={cn(inputClass, "h-auto py-2")} value={immediate} onChange={(e) => setImmediate(e.target.value)} maxLength={2000} placeholder="Strakstiltak, f.eks. «Kastet varene»" />
         </div>
+
+        {ctx.isKitchen && <WhoPicker staff={ctx.staff} value={who} onChange={setWho} required label="Meldt av" id="d-who" />}
 
         <div>
           <span className={label}>Bilder</span>

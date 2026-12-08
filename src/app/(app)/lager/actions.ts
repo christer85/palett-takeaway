@@ -691,7 +691,7 @@ export async function receivePurchaseOrder(input: ReceiveInput): Promise<Result 
   const supabase = await createClient();
   const { data: po } = await supabase
     .from("purchase_orders")
-    .select("id, number, status, suppliers (name), purchase_order_lines (id, item_id, qty, unit_price_ore, order_unit_factor, stock_items (name))")
+    .select("id, number, status, supplier_id, suppliers (name), purchase_order_lines (id, item_id, qty, unit_price_ore, order_unit_factor, stock_items (name))")
     .eq("id", input.po_id)
     .eq("location_id", ctx.locationId)
     .maybeSingle();
@@ -747,6 +747,8 @@ export async function receivePurchaseOrder(input: ReceiveInput): Promise<Result 
         location_id: ctx.locationId,
         received_at: now,
         supplier: sup.slice(0, 200),
+        supplier_id: po.supplier_id,
+        performed_by: (await supabase.from("employees").select("id").eq("location_id", ctx.locationId).eq("user_id", ctx.userId).eq("is_active", true).maybeSingle()).data?.id ?? null,
         items: `Bestilling #${po.number}${items ? `: ${items}` : ""}`.slice(0, 2000),
         temperature_c: ik.temperature_c,
         packaging_ok: ik.packaging_ok,

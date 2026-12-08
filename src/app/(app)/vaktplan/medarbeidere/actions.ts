@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
 import { osloDateString } from "@/lib/format";
 import { inviteByEmail } from "@/lib/invite";
+import { isManagerRole } from "@/lib/roles";
 
 type Result = { ok: boolean; message?: string };
 
@@ -32,7 +33,7 @@ export type EmployeeInput = {
 /** Oppretter eller oppdaterer en medarbeider med avtale, avdelinger, funksjoner, grupper og feriesaldo. */
 export async function saveEmployee(v: EmployeeInput): Promise<Result> {
   const { current } = await getAccess();
-  if (!current || current.role === "employee") return { ok: false, message: "Ingen tilgang." };
+  if (!current || !isManagerRole(current.role)) return { ok: false, message: "Ingen tilgang." };
   const loc = current.id;
   const supabase = await createClient();
 

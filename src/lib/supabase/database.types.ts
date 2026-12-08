@@ -1263,6 +1263,7 @@ export type Database = {
           sort_order: number
           timing: string | null
           updated_at: string
+          weekday: number | null
         }
         ComputedFields: never
         Insert: {
@@ -1279,6 +1280,7 @@ export type Database = {
           sort_order?: number
           timing?: string | null
           updated_at?: string
+          weekday?: number | null
         }
         Update: {
           area?: string | null
@@ -1294,6 +1296,7 @@ export type Database = {
           sort_order?: number
           timing?: string | null
           updated_at?: string
+          weekday?: number | null
         }
         Relationships: [
           {
@@ -1316,6 +1319,7 @@ export type Database = {
         Row: {
           checklist_id: string
           comment: string | null
+          completed_at: string | null
           created_at: string
           created_by: string | null
           deleted_at: string | null
@@ -1323,12 +1327,15 @@ export type Database = {
           id: string
           items_done: NonNullable<Json>
           location_id: string
+          performed_by: string | null
+          period_start: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           checklist_id: string
           comment?: string | null
+          completed_at?: string | null
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
@@ -1336,11 +1343,14 @@ export type Database = {
           id?: string
           items_done?: NonNullable<Json>
           location_id: string
+          performed_by?: string | null
+          period_start?: string | null
           updated_at?: string
         }
         Update: {
           checklist_id?: string
           comment?: string | null
+          completed_at?: string | null
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
@@ -1348,6 +1358,8 @@ export type Database = {
           id?: string
           items_done?: NonNullable<Json>
           location_id?: string
+          performed_by?: string | null
+          period_start?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1370,6 +1382,13 @@ export type Database = {
             columns: ["location_id"]
             isOneToOne: false
             referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_cleaning_logs_performed_by_fkey"
+            columns: ["performed_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
             referencedColumns: ["id"]
           },
         ]
@@ -1609,6 +1628,7 @@ export type Database = {
           location_id: string
           number: number
           occurred_at: string
+          performed_by: string | null
           person_involved: string | null
           place: string | null
           responsible_id: string | null
@@ -1637,6 +1657,7 @@ export type Database = {
           location_id: string
           number?: number
           occurred_at?: string
+          performed_by?: string | null
           person_involved?: string | null
           place?: string | null
           responsible_id?: string | null
@@ -1664,6 +1685,7 @@ export type Database = {
           location_id?: string
           number?: number
           occurred_at?: string
+          performed_by?: string | null
           person_involved?: string | null
           place?: string | null
           responsible_id?: string | null
@@ -1698,6 +1720,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "ik_deviations_performed_by_fkey"
+            columns: ["performed_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "ik_deviations_responsible_id_fkey"
             columns: ["responsible_id"]
             isOneToOne: false
@@ -1727,9 +1756,11 @@ export type Database = {
           labelling_ok: boolean
           location_id: string
           packaging_ok: boolean
+          performed_by: string | null
           purchase_order_id: string | null
           received_at: string
           supplier: string
+          supplier_id: string | null
           temperature_c: number | null
           updated_at: string
         }
@@ -1747,9 +1778,11 @@ export type Database = {
           labelling_ok?: boolean
           location_id: string
           packaging_ok?: boolean
+          performed_by?: string | null
           purchase_order_id?: string | null
           received_at?: string
           supplier: string
+          supplier_id?: string | null
           temperature_c?: number | null
           updated_at?: string
         }
@@ -1766,9 +1799,11 @@ export type Database = {
           labelling_ok?: boolean
           location_id?: string
           packaging_ok?: boolean
+          performed_by?: string | null
           purchase_order_id?: string | null
           received_at?: string
           supplier?: string
+          supplier_id?: string | null
           temperature_c?: number | null
           updated_at?: string
         }
@@ -1795,10 +1830,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "ik_goods_receipts_performed_by_fkey"
+            columns: ["performed_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "ik_goods_receipts_purchase_order_id_fkey"
             columns: ["purchase_order_id"]
             isOneToOne: false
             referencedRelation: "purchase_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_goods_receipts_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
             referencedColumns: ["id"]
           },
         ]
@@ -2328,6 +2377,7 @@ export type Database = {
           id: string
           location_id: string
           measured_at: string
+          performed_by: string | null
           unit_id: string
           updated_at: string
           value_c: number
@@ -2342,6 +2392,7 @@ export type Database = {
           id?: string
           location_id: string
           measured_at?: string
+          performed_by?: string | null
           unit_id: string
           updated_at?: string
           value_c: number
@@ -2355,6 +2406,7 @@ export type Database = {
           id?: string
           location_id?: string
           measured_at?: string
+          performed_by?: string | null
           unit_id?: string
           updated_at?: string
           value_c?: number
@@ -2379,6 +2431,13 @@ export type Database = {
             columns: ["location_id"]
             isOneToOne: false
             referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ik_temperature_logs_performed_by_fkey"
+            columns: ["performed_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
             referencedColumns: ["id"]
           },
           {
@@ -5316,10 +5375,37 @@ export type Database = {
         Returns: number
       }
       has_password: { Args: Record<PropertyKey, never>; Returns: boolean }
+      ik_cleaning_complete: {
+        Args: {
+          p_checklist: string
+          p_comment: string
+          p_performed_by?: string
+          p_period: string
+        }
+        Returns: string
+      }
+      ik_cleaning_tick: {
+        Args: {
+          p_checklist: string
+          p_done: boolean
+          p_item: string
+          p_performed_by?: string
+          p_period: string
+        }
+        Returns: string
+      }
       ik_dashboard: { Args: { loc: string }; Returns: Json }
       ik_generate_occurrences: {
         Args: { loc: string; p_from: string; p_to: string }
         Returns: number
+      }
+      ik_staff_today: {
+        Args: { p_location: string }
+        Returns: {
+          id: string
+          name: string
+          on_shift: boolean
+        }[]
       }
       notify_employees: {
         Args: {
@@ -5394,7 +5480,7 @@ export type Database = {
     }
     Enums: {
       absence_kind: "vacation" | "sick" | "child_sick" | "leave" | "other"
-      access_role: "full" | "leader" | "employee"
+      access_role: "full" | "leader" | "employee" | "kitchen"
       approval_status: "pending" | "approved" | "rejected"
       channel_kind: "web" | "wolt" | "foodora"
       channel_status:
@@ -5417,7 +5503,7 @@ export type Database = {
       ik_category: "hms" | "mattrygghet" | "miljo" | "kunde"
       ik_deviation_source: "manuell" | "temperatur" | "varemottak"
       ik_deviation_status: "apen" | "under_behandling" | "lukket"
-      ik_entity: "avvik" | "varemottak" | "handbok" | "sertifikat"
+      ik_entity: "avvik" | "varemottak" | "handbok" | "sertifikat" | "risiko"
       ik_event_kind: "kommentar" | "status" | "tiltak"
       ik_frequency:
         | "daglig"
@@ -5577,7 +5663,7 @@ export const Constants = {
   public: {
     Enums: {
       absence_kind: ["vacation", "sick", "child_sick", "leave", "other"],
-      access_role: ["full", "leader", "employee"],
+      access_role: ["full", "leader", "employee", "kitchen"],
       approval_status: ["pending", "approved", "rejected"],
       channel_kind: ["web", "wolt", "foodora"],
       channel_status: [
@@ -5602,7 +5688,7 @@ export const Constants = {
       ik_category: ["hms", "mattrygghet", "miljo", "kunde"],
       ik_deviation_source: ["manuell", "temperatur", "varemottak"],
       ik_deviation_status: ["apen", "under_behandling", "lukket"],
-      ik_entity: ["avvik", "varemottak", "handbok", "sertifikat"],
+      ik_entity: ["avvik", "varemottak", "handbok", "sertifikat", "risiko"],
       ik_event_kind: ["kommentar", "status", "tiltak"],
       ik_frequency: [
         "daglig",

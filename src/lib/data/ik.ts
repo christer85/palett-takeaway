@@ -2,19 +2,22 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
+import { isManagerRole } from "@/lib/roles";
 
 /** Hvem er innlogget i internkontrollen, og hvem kan settes som ansvarlig. */
 export const getIkContext = cache(async () => {
   const { current, userId } = await getAccess();
   const loc = current!.id;
-  const isManager = current!.role !== "employee";
+  const isManager = isManagerRole(current!.role);
   const supabase = await createClient();
-  const [emps, me] = await Promise.all([
+  const [emps, me, staff] = await Promise.all([
     supabase.from("employees").select("id, first_name, last_name, user_id").eq("location_id", loc).eq("is_active", true).order("first_name"),
     supabase.from("employees").select("id").eq("location_id", loc).eq("user_id", userId!).maybeSingle(),
+    // «Hvem er du?»: aktive medarbeidere, de med vakt i dag først
+    supabase.rpc("ik_staff_today", { p_location: loc }),
   ]);
   const employees = (emps.data ?? []).map((e) => ({ id: e.id, name: `${e.first_name} ${e.last_name}`.trim(), user_id: e.user_id }));
-  return { locationId: loc, userId: userId!, isManager, isAdmin: current!.role === "full", myEmployeeId: me.data?.id ?? null, employees };
+  return { locationId: loc, userId: userId!, isManager, isAdmin: current!.role === "full", isKitchen: current!.role === "kitchen", myEmployeeId: me.data?.id ?? null, employees, staff: staff.data ?? [] };
 });
 export type IkContext = Awaited<ReturnType<typeof getIkContext>>;
 

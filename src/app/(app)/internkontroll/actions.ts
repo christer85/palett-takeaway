@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
 import { userNames } from "@/lib/data/ik";
 import type { IkCategory, IkSeverity, IkStatus } from "@/lib/ik";
+import { isManagerRole } from "@/lib/roles";
+import { resolveWho } from "@/lib/ik-who";
 
 type Result = { ok: boolean; message: string };
 const fail = (message: string) => ({ ok: false as const, message });
@@ -12,7 +14,7 @@ const fail = (message: string) => ({ ok: false as const, message });
 async function ctx() {
   const { current, userId } = await getAccess();
   if (!current || !userId) return null;
-  return { loc: current.id, userId, isManager: current.role !== "employee", supabase: await createClient() };
+  return { loc: current.id, userId, role: current.role as string, isManager: isManagerRole(current.role), supabase: await createClient() };
 }
 const refresh = () => {
   revalidatePath("/internkontroll", "layout");
@@ -41,6 +43,8 @@ export type NewDeviation = {
   responsible_id?: string | null;
   due_date?: string | null;
   person_involved?: string;
+  /** Hvem som melder (påkrevd på kjøkkenets felles innlogging) */
+  performed_by?: string | null;
 };
 
 export async function createDeviation(input: NewDeviation): Promise<Result & { id?: string; locationId?: string }> {
@@ -52,10 +56,13 @@ export async function createDeviation(input: NewDeviation): Promise<Result & { i
   if (!SEVS.includes(input.severity)) return fail("Velg alvorlighet.");
   const occurred = new Date(input.occurred_at);
   if (Number.isNaN(occurred.getTime()) || occurred.getTime() > Date.now() + 5 * 60_000) return fail("Tidspunktet kan ikke være fram i tid.");
+  const who = await resolveWho(c.supabase, c, input.performed_by);
+  if (!who.ok) return fail(who.message);
 
   const row = {
     location_id: c.loc,
     created_by: c.userId,
+    performed_by: who.id,
     title,
     category: input.category,
     severity: input.severity,

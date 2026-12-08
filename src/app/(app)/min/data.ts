@@ -27,8 +27,8 @@ export async function getMyPage() {
     supabase.from("vacation_balances").select("entitled_days, carried_over_days").eq("employee_id", me.id).eq("year", year).maybeSingle(),
     supabase.from("news_reads").select("news_id").eq("user_id", ctx.userId),
     // Åpnings- og stengelister (IK-Mat) og om de er tatt i dag
-    supabase.from("ik_cleaning_checklists").select("id, name, area, frequency, items, is_active, sort_order, timing").eq("location_id", ctx.locationId).not("timing", "is", null).eq("is_active", true).is("deleted_at", null).order("timing").order("sort_order"),
-    supabase.from("ik_cleaning_logs").select("checklist_id, done_at, created_by").eq("location_id", ctx.locationId).is("deleted_at", null).gte("done_at", from).order("done_at", { ascending: false }),
+    supabase.from("ik_cleaning_checklists").select("id, name, area, frequency, items, is_active, sort_order, timing, weekday").eq("location_id", ctx.locationId).not("timing", "is", null).eq("is_active", true).is("deleted_at", null).order("timing").order("sort_order"),
+    supabase.from("ik_cleaning_logs").select("checklist_id, done_at, created_by, completed_at, period_start, items_done").eq("location_id", ctx.locationId).is("deleted_at", null).gte("done_at", from).order("done_at", { ascending: false }),
   ]);
   const workingToday = (shifts.data ?? []).some((s) => osloDateString(new Date(s.starts_at)) === today);
   const checklists = workingToday
@@ -36,7 +36,8 @@ export async function getMyPage() {
         ...l,
         items: (l.items as string[]) ?? [],
         timing: l.timing as "apning" | "stenging",
-        doneAt: (logs.data ?? []).find((g) => g.checklist_id === l.id)?.done_at ?? null,
+        doneAt: (logs.data ?? []).find((g) => g.checklist_id === l.id && g.completed_at)?.completed_at ?? null,
+        progress: ((logs.data ?? []).find((g) => g.checklist_id === l.id && !g.completed_at && g.period_start === today)?.items_done as string[] | undefined) ?? [],
       }))
     : [];
   const used = (abs.data ?? []).filter((a) => a.kind === "vacation" && a.status === "approved").reduce((n, a) => n + Number(a.days ?? 0), 0);

@@ -6,13 +6,14 @@ import { getAccess } from "@/lib/locations";
 import type { Json } from "@/lib/supabase/database.types";
 import { webReadiness } from "@/lib/data/channels";
 import type { WebSettings } from "@/lib/channels";
+import { isManagerRole } from "@/lib/roles";
 
 export type Result = { ok: boolean; message: string };
 const deny: Result = { ok: false, message: "Du har ikke tilgang til å endre kanalene." };
 
 async function leader() {
   const { current } = await getAccess();
-  return current && current.role !== "employee" ? current : null;
+  return current && isManagerRole(current.role) ? current : null;
 }
 
 export async function saveWebChannel(settings: WebSettings, guestMessage: string): Promise<Result> {

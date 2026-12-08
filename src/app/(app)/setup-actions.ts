@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
+import { isManagerRole } from "@/lib/roles";
 
 /** «Be om oppstart» for betaling på nett eller kasse. Plassholder til ekte integrasjoner kobles på. */
 export async function requestSetup(target: "payment" | "till") {
   const { current } = await getAccess();
-  if (!current || current.role === "employee") return { ok: false as const };
+  if (!current || !isManagerRole(current.role)) return { ok: false as const };
 
   const supabase = await createClient();
   const { error } =

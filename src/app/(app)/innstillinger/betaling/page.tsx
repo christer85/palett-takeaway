@@ -2,6 +2,7 @@ import { getPrefs } from "@/lib/i18n/server";
 import { getAccess } from "@/lib/locations";
 import { createClient } from "@/lib/supabase/server";
 import { PaymentView } from "./PaymentView";
+import { isManagerRole } from "@/lib/roles";
 
 export const metadata = { title: "Betaling" };
 
@@ -31,7 +32,7 @@ export default async function PaymentPage() {
     <PaymentView
       crumbs={[dict.nav.innstillinger, dict.nav.betaling]}
       canEdit={current!.role === "full"}
-      canRequest={current!.role !== "employee"}
+      canRequest={isManagerRole(current!.role)}
       settings={s}
       tills={tills.data ?? []}
       unpaid={{ count: rows.length, total: rows.reduce((a, r) => a + r.total_ore, 0) }}

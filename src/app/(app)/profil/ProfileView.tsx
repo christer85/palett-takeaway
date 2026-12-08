@@ -19,7 +19,7 @@ import { setPassword } from "@/app/(auth)/sett-passord/actions";
 import { PasswordFields } from "@/components/forms/PasswordFields";
 import { passwordProblem } from "@/lib/password";
 
-type Role = "full" | "leader" | "employee";
+type Role = "full" | "leader" | "employee" | "kitchen";
 const PROVIDER: Record<string, string> = { email: "E-post og passord (kode ved behov)", phone: "Mobilnummer" };
 
 export function ProfileView(props: {

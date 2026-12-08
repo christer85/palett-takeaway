@@ -3,6 +3,7 @@ import { getAccess } from "@/lib/locations";
 import { getMenu } from "@/lib/data/menu";
 import type { Nutrition } from "@/lib/allergens";
 import { AllergenView, type AllergenRow } from "./AllergenView";
+import { isManagerRole } from "@/lib/roles";
 
 export const metadata = { title: "Allergener" };
 
@@ -55,7 +56,7 @@ export default async function AllergensPage() {
         .filter((c) => rows.some((r) => r.categoryId === c.id))
         .map((c) => ({ id: c.id, name: c.name }))}
       storeName={current!.name}
-      canEdit={current!.role !== "employee"}
+      canEdit={isManagerRole(current!.role)}
     />
   );
 }

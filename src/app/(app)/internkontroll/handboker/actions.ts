@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
+import { isManagerRole } from "@/lib/roles";
 
 type Result = { ok: boolean; message: string; id?: string };
 const fail = (message: string): Result => ({ ok: false, message });
@@ -11,7 +12,7 @@ const CATS = ["hms", "ikmat", "personal", "annet"];
 async function ctx() {
   const { current, userId } = await getAccess();
   if (!current || !userId) return null;
-  return { loc: current.id, userId, isManager: current.role !== "employee", supabase: await createClient() };
+  return { loc: current.id, userId, isManager: isManagerRole(current.role), supabase: await createClient() };
 }
 const refresh = () => {
   revalidatePath("/internkontroll", "layout");
@@ -87,6 +88,8 @@ export async function saveAndPublish(handbookId: string, content: string, change
 export async function acknowledge(versionId: string): Promise<Result> {
   const c = await ctx();
   if (!c) return fail("Du er ikke logget inn.");
+  const { current } = await getAccess();
+  if (current?.role === "kitchen") return fail("Bekreft lesing på din egen innlogging, ikke på kjøkkenets felles bruker.");
   const { error } = await c.supabase.from("ik_handbook_acks").insert({ location_id: c.loc, version_id: versionId, user_id: c.userId, created_by: c.userId });
   if (error && error.code !== "23505") return fail("Kunne ikke registrere kvitteringen.");
   refresh();

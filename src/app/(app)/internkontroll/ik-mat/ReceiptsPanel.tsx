@@ -13,10 +13,15 @@ import { Sheet } from "@/components/ui/Sheet";
 import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
+import { WhoPicker, whoName, type Staff } from "@/components/ik/WhoPicker";
 import { logGoodsReceipt, removeLog } from "./actions";
 import { c, parseTemp, type Receipt } from "./types";
 
-export function ReceiptsPanel({ isManager, receipts, suppliers, names }: { isManager: boolean; receipts: Receipt[]; suppliers: string[]; names: Record<string, string> }) {
+type Supplier = { id: string; name: string };
+
+export function ReceiptsPanel({ isManager, isKitchen, staff, myEmployeeId, receipts, suppliers, names }: {
+  isManager: boolean; isKitchen: boolean; staff: Staff[]; myEmployeeId: string | null; receipts: Receipt[]; suppliers: Supplier[]; names: Record<string, string>;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [, start] = useTransition();
@@ -46,7 +51,7 @@ export function ReceiptsPanel({ isManager, receipts, suppliers, names }: { isMan
                     </p>
                     {r.items && <p className="text-muted">{r.items}</p>}
                     <p className="mt-0.5 text-[12px] text-muted">
-                      {ikDateTime(r.received_at)} · {names[r.created_by ?? ""] ?? "–"}
+                      {ikDateTime(r.received_at)} · {whoName(r.performed_by, r.created_by, staff, names)}
                       {!r.packaging_ok && " · emballasje"}{!r.dates_ok && " · holdbarhet"}{!r.labelling_ok && " · merking"}
                     </p>
                     {r.comment && <p className="mt-1 text-[13px]">«{r.comment}»</p>}
@@ -70,43 +75,59 @@ export function ReceiptsPanel({ isManager, receipts, suppliers, names }: { isMan
         <Plus className="size-5" /> Varemottak
       </button>
 
-      {open && <ReceiptSheet suppliers={suppliers} onClose={() => setOpen(false)} />}
+      {open && <ReceiptSheet suppliers={suppliers} staff={staff} isKitchen={isKitchen} myEmployeeId={myEmployeeId} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
-function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+/** Kontrollpunkt uten forhåndsvalg: må besvares med OK eller Ikke OK. */
+function Check({ label, value, onChange }: { label: string; value: boolean | null; onChange: (v: boolean) => void }) {
   return (
     <div className="flex items-center justify-between gap-3 py-2">
-      <span className="text-sm">{label}</span>
+      <span className={cn("text-sm", value === null && "font-medium")}>{label}</span>
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-card-muted p-1">
-        <button type="button" aria-pressed={value} onClick={() => onChange(true)} className={cn("rounded-lg px-4 py-1.5 text-sm font-medium", value ? "bg-ok-bg text-ok-fg" : "text-muted")}>OK</button>
-        <button type="button" aria-pressed={!value} onClick={() => onChange(false)} className={cn("rounded-lg px-4 py-1.5 text-sm font-medium", !value ? "bg-crit-bg text-crit-fg" : "text-muted")}>Ikke OK</button>
+        <button type="button" aria-pressed={value === true} onClick={() => onChange(true)} className={cn("rounded-lg px-4 py-1.5 text-sm font-medium", value === true ? "bg-ok-bg text-ok-fg" : "text-muted")}>OK</button>
+        <button type="button" aria-pressed={value === false} onClick={() => onChange(false)} className={cn("rounded-lg px-4 py-1.5 text-sm font-medium", value === false ? "bg-crit-bg text-crit-fg" : "text-muted")}>Ikke OK</button>
       </div>
     </div>
   );
 }
 
-function ReceiptSheet({ suppliers, onClose }: { suppliers: string[]; onClose: () => void }) {
+const OTHER = "annen";
+
+function ReceiptSheet({ suppliers, staff, isKitchen, myEmployeeId, onClose }: { suppliers: Supplier[]; staff: Staff[]; isKitchen: boolean; myEmployeeId: string | null; onClose: () => void }) {
   const router = useRouter();
-  const [supplier, setSupplier] = useState("");
+  const [supplierId, setSupplierId] = useState(suppliers.length ? "" : OTHER);
+  const [other, setOther] = useState("");
   const [items, setItems] = useState("");
   const [temp, setTemp] = useState("");
-  const [packaging, setPackaging] = useState(true);
-  const [dates, setDates] = useState(true);
-  const [labelling, setLabelling] = useState(true);
-  const [accepted, setAccepted] = useState(true);
+  const [packaging, setPackaging] = useState<boolean | null>(null);
+  const [dates, setDates] = useState<boolean | null>(null);
+  const [labelling, setLabelling] = useState<boolean | null>(null);
+  const [accepted, setAccepted] = useState<boolean | null>(null);
   const [comment, setComment] = useState("");
+  const [who, setWho] = useState(isKitchen ? "" : myEmployeeId ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const anyIssue = !packaging || !dates || !labelling || !accepted;
+  const unanswered = [packaging, dates, labelling, accepted].some((x) => x === null);
+  const anyIssue = packaging === false || dates === false || labelling === false || accepted === false;
   const label = "mb-1.5 block text-sm font-medium";
 
   function save(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!supplierId) return setError("Velg leverandør.");
+    if (supplierId === OTHER && !other.trim()) return setError("Skriv navnet på leverandøren.");
+    if (unanswered) return setError("Svar på alle kontrollpunktene, eller trykk «Alt OK» etter at du har kontrollert varene.");
+    if (isKitchen && !who) return setError("Velg navnet ditt under «Utført av».");
     start(async () => {
-      const r = await logGoodsReceipt({ supplier, items, temperature_c: parseTemp(temp), packaging_ok: packaging, dates_ok: dates, labelling_ok: labelling, accepted, comment });
+      const r = await logGoodsReceipt({
+        supplier_id: supplierId === OTHER ? null : supplierId,
+        supplier: supplierId === OTHER ? other : "",
+        performed_by: who || null,
+        items, temperature_c: parseTemp(temp),
+        packaging_ok: packaging!, dates_ok: dates!, labelling_ok: labelling!, accepted: accepted!, comment,
+      });
       if (!r.ok) return setError(r.message);
       toast(r.message, r.deviationId ? "error" : "ok");
       router.refresh();
@@ -123,8 +144,14 @@ function ReceiptSheet({ suppliers, onClose }: { suppliers: string[]; onClose: ()
       <form id="receipt" onSubmit={save} className="space-y-4">
         <div>
           <label htmlFor="r-sup" className={label}>Leverandør</label>
-          <input id="r-sup" list="r-suppliers" className={inputClass + " h-11"} value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={200} autoFocus />
-          <datalist id="r-suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist>
+          <select id="r-sup" className={inputClass + " h-11"} value={supplierId} onChange={(e) => setSupplierId(e.target.value)} autoFocus>
+            <option value="">Velg leverandør</option>
+            {suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            <option value={OTHER}>Annen (ikke i registeret)</option>
+          </select>
+          {supplierId === OTHER && (
+            <input aria-label="Navn på leverandør" className={cn(inputClass, "mt-2 h-11")} value={other} onChange={(e) => setOther(e.target.value)} maxLength={200} placeholder="Navn på leverandør" />
+          )}
         </div>
         <div>
           <label htmlFor="r-items" className={label}>Varer</label>
@@ -137,17 +164,27 @@ function ReceiptSheet({ suppliers, onClose }: { suppliers: string[]; onClose: ()
             <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted">°C</span>
           </div>
         </div>
-        <div className="divide-y divide-line rounded-2xl border border-line px-4">
-          <Check label="Emballasje hel og ren" value={packaging} onChange={setPackaging} />
-          <Check label="Holdbarhet i orden" value={dates} onChange={setDates} />
-          <Check label="Merking og allergener" value={labelling} onChange={setLabelling} />
-          <Check label="Varene er tatt imot" value={accepted} onChange={setAccepted} />
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="text-sm font-medium">Kontroll</span>
+            <Button type="button" className="h-9" onClick={() => { setPackaging(true); setDates(true); setLabelling(true); setAccepted(true); }}>
+              <CheckCircle2 className="size-4" /> Alt OK
+            </Button>
+          </div>
+          <div className="divide-y divide-line rounded-2xl border border-line px-4">
+            <Check label="Emballasje hel og ren" value={packaging} onChange={setPackaging} />
+            <Check label="Holdbarhet i orden" value={dates} onChange={setDates} />
+            <Check label="Merking og allergener" value={labelling} onChange={setLabelling} />
+            <Check label="Varene er tatt imot" value={accepted} onChange={setAccepted} />
+          </div>
+          <p className="mt-1.5 text-[12px] text-muted">Kontroller varene først. «Alt OK» setter alle punktene til OK.</p>
         </div>
         <div>
           <label htmlFor="r-comment" className={label}>Kommentar {anyIssue ? "(påkrevd)" : "(valgfritt)"}</label>
           <textarea id="r-comment" rows={2} className={cn(inputClass, "h-auto py-2")} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000}
             placeholder={anyIssue ? "Hva var ikke i orden, og hva ble gjort?" : ""} />
         </div>
+        {(isKitchen || staff.length > 0) && <WhoPicker staff={staff} value={who} onChange={setWho} required={isKitchen} id="r-who" />}
         {anyIssue && <p className="rounded-xl bg-warn-bg p-3 text-sm text-warn-fg">Det opprettes et avvik automatisk når noe ikke er i orden.</p>}
         {error && <p role="alert" className="text-sm text-crit-fg">{error}</p>}
       </form>

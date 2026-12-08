@@ -15,7 +15,7 @@ export default async function DeviationsPage({ searchParams }: { searchParams: P
     <LiveRefresh locationId={ctx.locationId} tables={["ik_deviations"]} />
     <DeviationsView
       crumbs={[dict.nav.internkontroll, dict.nav.avvik]}
-      ctx={{ isManager: ctx.isManager, employees: ctx.employees, myEmployeeId: ctx.myEmployeeId, userId: ctx.userId }}
+      ctx={{ isManager: ctx.isManager, employees: ctx.employees, myEmployeeId: ctx.myEmployeeId, userId: ctx.userId, isKitchen: ctx.isKitchen, staff: ctx.staff }}
       deviations={deviations}
       openId={typeof sp.id === "string" ? sp.id : null}
       startNew={sp.ny === "1"}

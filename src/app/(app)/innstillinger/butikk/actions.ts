@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
 import { isValidOrgNumber } from "@/lib/format";
+import { isManagerRole } from "@/lib/roles";
 
 export type FormState = { ok: boolean | null; message?: string; errors?: Record<string, string>; values?: Record<string, string> };
 
@@ -70,7 +71,7 @@ export async function saveStore(_prev: FormState, fd: FormData): Promise<FormSta
 
 export async function saveHours(_prev: FormState, fd: FormData): Promise<FormState> {
   const { current } = await getAccess();
-  if (!current || current.role === "employee") return { ok: false, message: "Du har ikke tilgang til å endre åpningstidene." };
+  if (!current || !isManagerRole(current.role)) return { ok: false, message: "Du har ikke tilgang til å endre åpningstidene." };
 
   const errors: Record<string, string> = {};
   const rows = [1, 2, 3, 4, 5, 6, 7].map((wd) => {

@@ -2,7 +2,8 @@ import { headers } from "next/headers";
 import { ShieldOff } from "lucide-react";
 import { getAccess } from "@/lib/locations";
 import { getPrefs } from "@/lib/i18n/server";
-import { canOpen } from "@/lib/nav";
+import { redirect } from "next/navigation";
+import { canOpen, KITCHEN_HOME } from "@/lib/nav";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -15,6 +16,8 @@ export default async function AppTemplate({ children }: { children: React.ReactN
   if (!current) return children;
   const pathname = (await headers()).get("x-pathname") ?? "/";
   if (canOpen(pathname, current.role)) return children;
+  // Felles kjøkkenbruker sendes alltid til IK-Mat
+  if (current.role === "kitchen") redirect(KITCHEN_HOME);
   const { lang } = await getPrefs();
   const nb = lang === "nb";
   return (

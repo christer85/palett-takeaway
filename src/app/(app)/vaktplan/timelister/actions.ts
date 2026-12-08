@@ -5,12 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
 import { buildPayroll, toCsv } from "@/lib/payroll";
 import { minutes } from "@/lib/time";
+import { isManagerRole } from "@/lib/roles";
 
 type Result = { ok: boolean; message?: string };
 
 async function ctx() {
   const { current, userId } = await getAccess();
-  if (!current || current.role === "employee") return null;
+  if (!current || !isManagerRole(current.role)) return null;
   return { loc: current.id, userId: userId!, supabase: await createClient() };
 }
 const refresh = () => revalidatePath("/vaktplan", "layout");

@@ -12,6 +12,7 @@ import { IkSummary } from "@/components/ik/IkSummary";
 import { LiveRefresh } from "@/components/ik/LiveRefresh";
 import { getIkDashboard } from "@/lib/data/ik";
 import { CardTitle } from "@/components/ui/Card";
+import { isManagerRole } from "@/lib/roles";
 
 export default async function HomePage() {
   const { dict, lang } = await getPrefs();
@@ -19,7 +20,7 @@ export default async function HomePage() {
   const store = await getStore(current!.id);
   const items = getSetupItems(store, lang);
   const setupDone = items.every((i) => i.state === "done");
-  const isEmployee = current!.role === "employee";
+  const isEmployee = !isManagerRole(current!.role);
   const [figures, ik] = await Promise.all([
     setupDone && !isEmployee ? getTodayFigures(current!.id) : Promise.resolve(null),
     getIkDashboard(current!.id).catch(() => null),
@@ -44,7 +45,7 @@ export default async function HomePage() {
         {ik && (
           <section className="space-y-3">
             <div className="flex items-center gap-3"><CardTitle>{dict.nav.internkontroll}</CardTitle><LiveRefresh locationId={current!.id} showBadge /></div>
-            <IkSummary data={ik} isManager={current!.role !== "employee"} compact />
+            <IkSummary data={ik} isManager={isManagerRole(current!.role)} compact />
           </section>
         )}
 
@@ -55,7 +56,7 @@ export default async function HomePage() {
         ) : (
           <div className="grid items-start gap-4 lg:grid-cols-3">
             <div className="lg:col-span-2">
-              <SetupCard items={items} lang={lang} canEdit={current!.role !== "employee"} />
+              <SetupCard items={items} lang={lang} canEdit={isManagerRole(current!.role)} />
             </div>
             <HoursCard hours={store.hours} lang={lang} />
           </div>

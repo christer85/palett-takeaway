@@ -9,6 +9,7 @@ import type { Checklist, CleaningLog, Receipt, TempLog, Unit } from "./types";
 import { TemperaturePanel } from "./TemperaturePanel";
 import { ReceiptsPanel } from "./ReceiptsPanel";
 import { CleaningPanel } from "./CleaningPanel";
+import type { Staff } from "@/components/ik/WhoPicker";
 
 type Tab = "temperatur" | "varemottak" | "renhold";
 
@@ -22,8 +23,11 @@ export function IkMatView(props: {
   receipts: Receipt[];
   checklists: Checklist[];
   cleaning: CleaningLog[];
-  suppliers: string[];
+  suppliers: { id: string; name: string }[];
   names: Record<string, string>;
+  isKitchen: boolean;
+  staff: Staff[];
+  myEmployeeId: string | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -52,9 +56,9 @@ export function IkMatView(props: {
           ))}
         </div>
 
-        {tab === "temperatur" && <TemperaturePanel isManager={props.isManager} units={props.units} logs={props.temps} names={props.names} openUnit={props.openUnit} />}
-        {tab === "varemottak" && <ReceiptsPanel isManager={props.isManager} receipts={props.receipts} suppliers={props.suppliers} names={props.names} />}
-        {tab === "renhold" && <CleaningPanel isManager={props.isManager} checklists={props.checklists} logs={props.cleaning} names={props.names} />}
+        {tab === "temperatur" && <TemperaturePanel isManager={props.isManager} isKitchen={props.isKitchen} staff={props.staff} myEmployeeId={props.myEmployeeId} units={props.units} logs={props.temps} names={props.names} openUnit={props.openUnit} />}
+        {tab === "varemottak" && <ReceiptsPanel isManager={props.isManager} isKitchen={props.isKitchen} staff={props.staff} myEmployeeId={props.myEmployeeId} receipts={props.receipts} suppliers={props.suppliers} names={props.names} />}
+        {tab === "renhold" && <CleaningPanel isManager={props.isManager} isKitchen={props.isKitchen} staff={props.staff} myEmployeeId={props.myEmployeeId} checklists={props.checklists} logs={props.cleaning} names={props.names} />}
       </div>
     </>
   );

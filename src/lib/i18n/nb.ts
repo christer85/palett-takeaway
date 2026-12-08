@@ -73,7 +73,7 @@ export const nb = {
     language: "Språk",
     signOut: "Logg ut",
     profile: "Min profil",
-    access: { full: "Full tilgang", leader: "Leder", employee: "Ansatt" },
+    access: { full: "Full tilgang", leader: "Leder", employee: "Ansatt", kitchen: "Kjøkken (felles)" },
     comingInPhase: "Kommer i fase {n}",
   },
   ask: {

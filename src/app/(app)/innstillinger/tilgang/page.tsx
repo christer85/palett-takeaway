@@ -3,13 +3,14 @@ import { getPrefs } from "@/lib/i18n/server";
 import { getAccess } from "@/lib/locations";
 import { createClient } from "@/lib/supabase/server";
 import { AccessView } from "./AccessView";
+import { isManagerRole } from "@/lib/roles";
 
 export const metadata = { title: "Tilgang" };
 
 export default async function AccessPage() {
   const { dict } = await getPrefs();
   const { current, userId } = await getAccess();
-  if (current!.role === "employee") notFound();
+  if (!isManagerRole(current!.role)) notFound();
   const loc = current!.id;
   const supabase = await createClient();
   const [rows, employees] = await Promise.all([

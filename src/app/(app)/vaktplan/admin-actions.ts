@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
+import { isManagerRole } from "@/lib/roles";
 
 type Result = { ok: boolean; message?: string };
 async function ctx(adminOnly = false) {
   const { current } = await getAccess();
-  if (!current || current.role === "employee" || (adminOnly && current.role !== "full")) return null;
+  if (!current || !isManagerRole(current.role) || (adminOnly && current.role !== "full")) return null;
   return { loc: current.id, supabase: await createClient() };
 }
 const done = (message: string): Result => {

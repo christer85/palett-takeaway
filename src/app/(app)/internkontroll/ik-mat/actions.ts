@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
 import { deviationNo } from "@/lib/ik";
+import { resolveWho } from "@/lib/ik-who";
 import type { Database } from "@/lib/supabase/database.types";
+import { isManagerRole } from "@/lib/roles";
 
 type Result = { ok: boolean; message: string; deviationId?: string | null };
 const fail = (message: string): Result => ({ ok: false, message });
@@ -14,7 +16,7 @@ type UnitKind = Database["public"]["Enums"]["ik_unit_kind"];
 async function ctx() {
   const { current, userId } = await getAccess();
   if (!current || !userId) return null;
-  return { loc: current.id, userId, isManager: current.role !== "employee", supabase: await createClient() };
+  return { loc: current.id, userId, role: current.role as string, isManager: isManagerRole(current.role), supabase: await createClient() };
 }
 const refresh = () => {
   revalidatePath("/internkontroll", "layout");
@@ -34,14 +36,16 @@ async function deviationLabel(supabase: Awaited<ReturnType<typeof createClient>>
 
 // Temperatur -------------------------------------------------------------------
 
-export async function logTemperature(unitId: string, value: number, comment: string): Promise<Result> {
+export async function logTemperature(unitId: string, value: number, comment: string, performedBy?: string | null): Promise<Result> {
   const c = await ctx();
   if (!c) return fail("Du er ikke logget inn.");
   const v = num(value);
   if (v === null || v < -60 || v > 150) return fail("Skriv inn en temperatur mellom −60 og 150 °C.");
+  const who = await resolveWho(c.supabase, c, performedBy);
+  if (!who.ok) return fail(who.message);
   const { data, error } = await c.supabase
     .from("ik_temperature_logs")
-    .insert({ location_id: c.loc, unit_id: unitId, value_c: v, comment: clean(comment, 1000), created_by: c.userId })
+    .insert({ location_id: c.loc, unit_id: unitId, value_c: v, comment: clean(comment, 1000), created_by: c.userId, performed_by: who.id })
     .select("deviation_id")
     .single();
   if (error) return fail("Kunne ikke lagre målingen.");
@@ -56,7 +60,10 @@ export async function logTemperature(unitId: string, value: number, comment: str
 // Varemottak ---------------------------------------------------------------------
 
 export type ReceiptInput = {
+  /** Leverandør fra registeret i Lager. Null = «Annen», da brukes fritekst i supplier. */
+  supplier_id: string | null;
   supplier: string;
+  performed_by: string | null;
   items: string;
   temperature_c: number | null;
   packaging_ok: boolean;
@@ -69,8 +76,15 @@ export type ReceiptInput = {
 export async function logGoodsReceipt(input: ReceiptInput): Promise<Result> {
   const c = await ctx();
   if (!c) return fail("Du er ikke logget inn.");
-  const supplier = clean(input.supplier, 200);
-  if (!supplier) return fail("Skriv hvem varene kom fra.");
+  let supplier = clean(input.supplier, 200);
+  if (input.supplier_id) {
+    const { data: sup } = await c.supabase.from("suppliers").select("name").eq("id", input.supplier_id).maybeSingle();
+    if (!sup) return fail("Fant ikke leverandøren.");
+    supplier = sup.name;
+  }
+  if (!supplier) return fail("Velg leverandør, eller velg «Annen» og skriv navnet.");
+  const who = await resolveWho(c.supabase, c, input.performed_by);
+  if (!who.ok) return fail(who.message);
   const t = num(input.temperature_c);
   if (t !== null && (t < -60 || t > 150)) return fail("Ugyldig temperatur.");
   const allOk = input.packaging_ok && input.dates_ok && input.labelling_ok;
@@ -80,6 +94,8 @@ export async function logGoodsReceipt(input: ReceiptInput): Promise<Result> {
     .insert({
       location_id: c.loc,
       supplier,
+      supplier_id: input.supplier_id || null,
+      performed_by: who.id,
       items: clean(input.items, 2000),
       temperature_c: t,
       packaging_ok: input.packaging_ok,
@@ -102,23 +118,36 @@ export async function logGoodsReceipt(input: ReceiptInput): Promise<Result> {
 
 // Renhold --------------------------------------------------------------------------
 
-export async function logCleaning(checklistId: string, itemsDone: string[], comment: string): Promise<Result> {
+/** Krysser av (eller fjerner) ett punkt. Lagres med en gang, så det som er gjort ikke går tapt. */
+export async function tickCleaning(checklistId: string, period: string, item: string, done: boolean, performedBy?: string | null): Promise<Result> {
   const c = await ctx();
   if (!c) return fail("Du er ikke logget inn.");
-  const { data: list } = await c.supabase.from("ik_cleaning_checklists").select("items").eq("id", checklistId).maybeSingle();
-  if (!list) return fail("Fant ikke renholdslisten.");
-  const valid = new Set((list.items as string[]) ?? []);
-  const done = [...new Set(itemsDone)].filter((i) => valid.has(i));
-  if (!done.length) return fail("Kryss av minst ett punkt.");
-  if (done.length < valid.size && !clean(comment, 10)) return fail("Ikke alle punkter er krysset av. Skriv en kort kommentar om hvorfor.");
-  const { error } = await c.supabase
-    .from("ik_cleaning_logs")
-    .insert({ location_id: c.loc, checklist_id: checklistId, items_done: done, comment: clean(comment, 1000), created_by: c.userId });
-  if (error) return fail("Kunne ikke lagre renholdet.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(period)) return fail("Ugyldig dato.");
+  const who = await resolveWho(c.supabase, c, performedBy);
+  if (!who.ok) return fail(who.message);
+  const { error } = await c.supabase.rpc("ik_cleaning_tick", { p_checklist: checklistId, p_period: period, p_item: item, p_done: done, ...(who.id ? { p_performed_by: who.id } : {}) });
+  if (error) return fail(error.message.includes("Allerede fullført") ? "Listen er allerede fullført." : "Kunne ikke lagre avkrysningen. Prøv igjen.");
+  refresh();
+  revalidatePath("/min", "layout");
+  return { ok: true, message: "" };
+}
+
+/** Fullfører listen. Er ikke alt gjort, må det skrives en kommentar. */
+export async function completeCleaning(checklistId: string, period: string, comment: string, performedBy?: string | null): Promise<Result> {
+  const c = await ctx();
+  if (!c) return fail("Du er ikke logget inn.");
+  const who = await resolveWho(c.supabase, c, performedBy);
+  if (!who.ok) return fail(who.message);
+  const { error } = await c.supabase.rpc("ik_cleaning_complete", { p_checklist: checklistId, p_period: period, p_comment: comment, ...(who.id ? { p_performed_by: who.id } : {}) });
+  if (error) {
+    if (error.message.includes("Kommentar")) return fail("Ikke alle punkter er krysset av. Skriv en kort kommentar om hvorfor.");
+    if (error.message.includes("minst ett")) return fail("Kryss av minst ett punkt.");
+    return fail("Kunne ikke fullføre listen.");
+  }
   refresh();
   revalidatePath("/min", "layout");
   revalidatePath("/vaktplan/i-dag");
-  return { ok: true, message: done.length === valid.size ? "Renholdet er registrert. Bra jobba!" : "Renholdet er registrert med kommentar." };
+  return { ok: true, message: "Listen er fullført. Bra jobba!" };
 }
 
 // Feilregistreringer: ledere kan fjerne (myk sletting) -----------------------------------
@@ -155,7 +184,7 @@ export async function saveUnit(input: UnitInput): Promise<Result> {
   return { ok: true, message: input.id ? "Enheten er lagret." : "Enheten er lagt til." };
 }
 
-export type ChecklistInput = { id?: string; name: string; area: string; frequency: Freq; items: string[]; is_active: boolean; timing: "apning" | "stenging" | null };
+export type ChecklistInput = { id?: string; name: string; area: string; frequency: Freq; items: string[]; is_active: boolean; timing: "apning" | "stenging" | null; weekday: number | null };
 
 export async function saveChecklist(input: ChecklistInput): Promise<Result> {
   const c = await ctx();
@@ -167,7 +196,10 @@ export async function saveChecklist(input: ChecklistInput): Promise<Result> {
   if (new Set(items).size !== items.length) return fail("To punkter har samme tekst.");
   const timing = input.timing === "apning" || input.timing === "stenging" ? input.timing : null;
   // Åpnings- og stengelister tas hver dag
-  const row = { name, area: clean(input.area, 200), frequency: timing ? ("daglig" as const) : input.frequency, items, is_active: input.is_active, timing };
+  const frequency = timing ? ("daglig" as const) : input.frequency;
+  const weekday = frequency === "ukentlig" && Number.isInteger(input.weekday) && input.weekday! >= 1 && input.weekday! <= 7 ? input.weekday : null;
+  if (frequency === "ukentlig" && !weekday) return fail("Velg hvilken ukedag oppgaven skal gjøres.");
+  const row = { name, area: clean(input.area, 200), frequency, items, is_active: input.is_active, timing, weekday };
   const { error } = input.id
     ? await c.supabase.from("ik_cleaning_checklists").update(row).eq("id", input.id).eq("location_id", c.loc)
     : await c.supabase.from("ik_cleaning_checklists").insert({ ...row, location_id: c.loc, created_by: c.userId, sort_order: 99 });

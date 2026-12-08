@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
 import { ARCHIVE_TABLES, type ArchiveTable } from "./tables";
+import { isManagerRole } from "@/lib/roles";
 
 export async function restoreItem(table: ArchiveTable, id: string): Promise<{ ok: boolean; message: string }> {
   const { current } = await getAccess();
-  if (!current || current.role === "employee") return { ok: false, message: "Bare ledere kan gjenopprette." };
+  if (!current || !isManagerRole(current.role)) return { ok: false, message: "Bare ledere kan gjenopprette." };
   if (!(table in ARCHIVE_TABLES)) return { ok: false, message: "Ugyldig." };
   const supabase = await createClient();
   const patch: Record<string, unknown> = { deleted_at: null };

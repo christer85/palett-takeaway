@@ -16,7 +16,7 @@ import { inputClass } from "@/components/forms/Field";
 import { NewDeviationSheet } from "./NewDeviationSheet";
 import { DeviationSheet } from "./DeviationSheet";
 
-type Ctx = Pick<IkContext, "isManager" | "employees" | "myEmployeeId" | "userId">;
+type Ctx = Pick<IkContext, "isManager" | "employees" | "myEmployeeId" | "userId" | "isKitchen" | "staff">;
 type Tab = "open" | "mine" | "closed" | "all";
 
 export function DeviationsView({ crumbs, ctx, deviations, openId, startNew }: { crumbs: string[]; ctx: Ctx; deviations: DeviationRow[]; openId: string | null; startNew: boolean }) {

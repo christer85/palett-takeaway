@@ -6,6 +6,7 @@ import { getAccess } from "@/lib/locations";
 import { osloDateString } from "@/lib/format";
 import type { Database } from "@/lib/supabase/database.types";
 import type { IkCategory } from "@/lib/ik";
+import { isManagerRole } from "@/lib/roles";
 
 type Freq = Database["public"]["Enums"]["ik_frequency"];
 type OccStatus = Database["public"]["Enums"]["ik_occurrence_status"];
@@ -17,7 +18,7 @@ const isDate = (s: string | null | undefined) => !!s && /^\d{4}-\d{2}-\d{2}$/.te
 async function ctx() {
   const { current, userId } = await getAccess();
   if (!current || !userId) return null;
-  return { loc: current.id, userId, isManager: current.role !== "employee", supabase: await createClient() };
+  return { loc: current.id, userId, isManager: isManagerRole(current.role), supabase: await createClient() };
 }
 const refresh = () => {
   revalidatePath("/internkontroll", "layout");

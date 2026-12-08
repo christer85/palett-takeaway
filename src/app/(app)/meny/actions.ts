@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/locations";
 import { ALLERGENS, NUTRIENTS, type Nutrition } from "@/lib/allergens";
+import { isManagerRole } from "@/lib/roles";
 
 export type Result = { ok: boolean; message?: string; id?: string };
 
@@ -18,7 +19,7 @@ const done = (message?: string, id?: string): Result => {
 /** Bare Full tilgang og Leder kan endre menyen. RLS håndhever det samme i databasen. */
 async function editor() {
   const { current } = await getAccess();
-  if (!current || current.role === "employee") return null;
+  if (!current || !isManagerRole(current.role)) return null;
   return { locationId: current.id, supabase: await createClient() };
 }
 

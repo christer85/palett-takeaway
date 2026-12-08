@@ -75,7 +75,7 @@ export const en: Dict = {
     language: "Language",
     signOut: "Sign out",
     profile: "My profile",
-    access: { full: "Full access", leader: "Manager", employee: "Employee" },
+    access: { full: "Full access", leader: "Manager", employee: "Employee", kitchen: "Kitchen (shared)" },
     comingInPhase: "Coming in phase {n}",
   },
   ask: {

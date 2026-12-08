@@ -26,7 +26,7 @@ export function MyPlan({ data }: { data: MyPage }) {
   const [pending, start] = useTransition();
   const [locating, setLocating] = useState(false);
   const [swap, setSwap] = useState<MyPage["shifts"][number] | null>(null);
-  const [doing, setDoing] = useState<Checklist | null>(null);
+  const [doing, setDoing] = useState<(Checklist & { progress: string[] }) | null>(null);
   const { ctx, me } = data;
   const role = (id: string | null) => ctx.roles.find((r) => r.id === id)?.name ?? "";
   const dep = (id: string | null) => ctx.departments.find((d) => d.id === id);
@@ -87,6 +87,7 @@ export function MyPlan({ data }: { data: MyPage }) {
                   <button
                     type="button"
                     onClick={() => setDoing(l)}
+                    disabled={!!l.doneAt}
                     className={cn("flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left", l.doneAt ? "border-line" : "border-warn-fg/60 hover:bg-card-muted")}
                   >
                     <ClipboardList className="size-5 shrink-0 text-muted" />
@@ -96,6 +97,8 @@ export function MyPlan({ data }: { data: MyPage }) {
                     </span>
                     {l.doneAt ? (
                       <Badge tone="ok"><CheckCircle2 className="size-3" /> Tatt {osloTime(l.doneAt)}</Badge>
+                    ) : l.progress.length ? (
+                      <Badge tone="warn">{l.progress.length} av {l.items.length}</Badge>
                     ) : (
                       <Badge tone="warn">Ikke tatt</Badge>
                     )}
@@ -217,7 +220,7 @@ export function MyPlan({ data }: { data: MyPage }) {
         <PushToggle className="w-full" onLabel="Få varsel om ny vaktplan og bytter" />
       </div>
 
-      {doing && <DoChecklist list={doing} onClose={() => setDoing(null)} />}
+      {doing && <DoChecklist list={doing} period={today} initialDone={doing.progress} staff={[]} isKitchen={false} myEmployeeId={me.id} onClose={() => setDoing(null)} />}
       {swap && <SwapDialog shift={swap} data={data} onClose={() => setSwap(null)} onDone={() => { setSwap(null); router.refresh(); }} />}
     </>
   );

@@ -21,8 +21,10 @@ export function ReceiveSheet({ po, onClose }: { po: PurchaseOrderDetail; onClose
   const [qty, setQty] = useState<Record<string, string>>(() => Object.fromEntries(po.lines.map((l) => [l.id, numToInput(remaining(l))])));
   const [comment, setComment] = useState("");
   const [ikOn, setIkOn] = useState(true);
-  const [ik, setIk] = useState({ temperature: "", packaging_ok: true, dates_ok: true, labelling_ok: true, accepted: true, comment: "" });
-  const allOk = ik.packaging_ok && ik.dates_ok && ik.labelling_ok;
+  // Kontrollpunktene starter tomme og må besvares (eller «Alt OK» etter kontroll)
+  const [ik, setIk] = useState<{ temperature: string; packaging_ok: boolean | null; dates_ok: boolean | null; labelling_ok: boolean | null; accepted: boolean | null; comment: string }>({ temperature: "", packaging_ok: null, dates_ok: null, labelling_ok: null, accepted: null, comment: "" });
+  const allOk = ik.packaging_ok === true && ik.dates_ok === true && ik.labelling_ok === true;
+  const unanswered = [ik.packaging_ok, ik.dates_ok, ik.labelling_ok, ik.accepted].some((x) => x === null);
 
   const parsed = po.lines.map((l) => ({ l, n: (qty[l.id] ?? "").trim() === "" ? 0 : parseNum(qty[l.id]) }));
   const invalid = parsed.some((p) => p.n === null || (p.n ?? 0) < 0);
@@ -37,6 +39,7 @@ export function ReceiveSheet({ po, onClose }: { po: PurchaseOrderDetail; onClose
     if (invalid) return setError("Sjekk antallene. Bruk tall, f.eks. 2 eller 0,5.");
     const t = ik.temperature.trim() ? parseNum(ik.temperature) : null;
     if (ikOn && ik.temperature.trim() && t === null) return setError("Ugyldig temperatur.");
+    if (ikOn && unanswered) return setError("Svar på alle punktene i IK-kontrollen, eller trykk «Alt OK» etter at du har kontrollert varene.");
     if (ikOn && (!allOk || !ik.accepted) && !ik.comment.trim()) return setError("Skriv kort hva som ikke var i orden i IK-kontrollen.");
     const lines = parsed.filter((p) => (p.n ?? 0) > 0).map((p) => ({ line_id: p.l.id, qty: p.n as number }));
     if (!lines.length && !ikOn) return setError("Skriv inn mottatt antall.");
@@ -45,7 +48,7 @@ export function ReceiveSheet({ po, onClose }: { po: PurchaseOrderDetail; onClose
         po_id: po.id,
         lines,
         comment,
-        ik: ikOn ? { temperature_c: t, packaging_ok: ik.packaging_ok, dates_ok: ik.dates_ok, labelling_ok: ik.labelling_ok, accepted: ik.accepted, comment: ik.comment } : null,
+        ik: ikOn ? { temperature_c: t, packaging_ok: ik.packaging_ok!, dates_ok: ik.dates_ok!, labelling_ok: ik.labelling_ok!, accepted: ik.accepted!, comment: ik.comment } : null,
       });
       if (!r.ok) return setError(r.message ?? "Kunne ikke registrere.");
       toast(r.message ?? "Registrert.");
@@ -122,15 +125,21 @@ export function ReceiveSheet({ po, onClose }: { po: PurchaseOrderDetail; onClose
                   <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted">°C</span>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-4 text-sm">
+              <div className="space-y-2 text-sm">
                 {([["packaging_ok", "Emballasje hel"], ["dates_ok", "Holdbarhet OK"], ["labelling_ok", "Merking OK"]] as const).map(([k, label]) => (
-                  <label key={k} className="flex items-center gap-2">
-                    <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={ik[k]} onChange={(e) => setIk({ ...ik, [k]: e.target.checked })} />
-                    {label}
-                  </label>
+                  <div key={k} className="flex items-center justify-between gap-3">
+                    <span className={cn(ik[k] === null && "font-medium")}>{label}</span>
+                    <div className="grid grid-cols-2 gap-1 rounded-xl bg-card-muted p-1">
+                      <button type="button" aria-pressed={ik[k] === true} onClick={() => setIk({ ...ik, [k]: true })} className={cn("rounded-lg px-3 py-1 text-[13px] font-medium", ik[k] === true ? "bg-ok-bg text-ok-fg" : "text-muted")}>OK</button>
+                      <button type="button" aria-pressed={ik[k] === false} onClick={() => setIk({ ...ik, [k]: false })} className={cn("rounded-lg px-3 py-1 text-[13px] font-medium", ik[k] === false ? "bg-crit-bg text-crit-fg" : "text-muted")}>Ikke OK</button>
+                    </div>
+                  </div>
                 ))}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" className="h-9" onClick={() => setIk({ ...ik, packaging_ok: true, dates_ok: true, labelling_ok: true, accepted: true })}>
+                  <ShieldCheck className="size-4" /> Alt OK
+                </Button>
                 {([[true, "Godkjent"], [false, "Avvist"]] as const).map(([v, label]) => (
                   <label key={label} className={cn("inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm", ik.accepted === v ? (v ? "border-accent bg-ok-bg text-ok-fg" : "border-crit-fg/40 bg-crit-bg text-crit-fg") : "border-line text-muted")}>
                     <input
@@ -146,8 +155,8 @@ export function ReceiveSheet({ po, onClose }: { po: PurchaseOrderDetail; onClose
                   </label>
                 ))}
               </div>
-              {!ik.accepted && <p className="text-[13px] text-crit-fg">Avvist levering: antallene er satt til 0. Endre dem hvis dere beholdt noe av leveransen.</p>}
-              {(!allOk || !ik.accepted) && (
+              {ik.accepted === false && <p className="text-[13px] text-crit-fg">Avvist levering: antallene er satt til 0. Endre dem hvis dere beholdt noe av leveransen.</p>}
+              {!unanswered && (!allOk || !ik.accepted) && (
                 <input className={inputClass} placeholder="Hva var ikke i orden? (påkrevd)" value={ik.comment} onChange={(e) => setIk({ ...ik, comment: e.target.value })} maxLength={2000} />
               )}
             </div>
