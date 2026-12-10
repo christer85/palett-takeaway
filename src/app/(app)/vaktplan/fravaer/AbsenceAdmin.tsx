@@ -14,18 +14,19 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Modal } from "@/components/ui/Modal";
 import { toast } from "@/components/ui/Toast";
 import { inputClass } from "@/components/forms/Field";
+import { cn } from "@/components/ui/cn";
 import { addAbsence, deleteAbsence, setAbsenceStatus } from "../admin-actions";
 
 const KIND: Record<string, string> = { vacation: "Ferie", sick: "Sykdom", child_sick: "Syk barn", leave: "Permisjon", other: "Annet" };
 const STATUS = { pending: ["Venter", "warn"], approved: ["Godkjent", "ok"], rejected: ["Avslått", "crit"] } as const;
-type Abs = { id: string; employee_id: string; kind: string; starts_on: string; ends_on: string; days: number | null; status: "pending" | "approved" | "rejected"; note: string | null };
+type Abs = { id: string; employee_id: string; kind: string; starts_on: string; ends_on: string; days: number | null; status: "pending" | "approved" | "rejected"; note: string | null; sick_note?: string | null };
 
 export function AbsenceAdmin({ crumbs, ctx, absences, balances, used }: { crumbs: string[]; ctx: StaffContext; from: string; absences: Abs[]; balances: { employee_id: string; entitled_days: number; carried_over_days: number }[]; used: { employee_id: string; days: number | null }[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [adding, setAdding] = useState(false);
   const today = osloDateString();
-  const [f, setF] = useState({ employee_id: ctx.employees[0]?.id ?? "", kind: "sick" as Parameters<typeof addAbsence>[0]["kind"], from: today, to: today, note: "" });
+  const [f, setF] = useState({ employee_id: ctx.employees[0]?.id ?? "", kind: "sick" as Parameters<typeof addAbsence>[0]["kind"], from: today, to: today, note: "", sick_note: null as "egenmelding" | "sykmelding" | null });
   const name = (id: string) => ctx.employees.find((e) => e.id === id)?.name ?? "–";
   const run = (fn: () => Promise<{ ok: boolean; message?: string }>) => start(async () => { const r = await fn(); toast(r.message ?? "", r.ok ? "ok" : "error"); router.refresh(); });
   const nf = new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 1 });
@@ -46,7 +47,7 @@ export function AbsenceAdmin({ crumbs, ctx, absences, balances, used }: { crumbs
                   <li key={a.id} className="flex flex-wrap items-center gap-3 px-6 py-3 text-sm">
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium text-ink">{name(a.employee_id)} · {KIND[a.kind]}{now && <Badge tone="ok" className="ml-2">Nå</Badge>}</span>
-                      <span className="text-muted capitalize">{shortDay(a.starts_on)} – {shortDay(a.ends_on)} · {a.days ?? "–"} dager{a.note && ` · ${a.note}`}</span>
+                      <span className="text-muted capitalize">{shortDay(a.starts_on)} – {shortDay(a.ends_on)} · {a.days ?? "–"} dager{a.sick_note && ` · ${a.sick_note}`}{a.note && ` · ${a.note}`}</span>
                     </span>
                     <Badge tone={STATUS[a.status][1]}>{STATUS[a.status][0]}</Badge>
                     {a.status === "pending" && ctx.canPlan && (
@@ -91,11 +92,21 @@ export function AbsenceAdmin({ crumbs, ctx, absences, balances, used }: { crumbs
           <select aria-label="Type" className={inputClass} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as typeof f.kind })}>
             {Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
+          {f.kind === "sick" && (
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Egenmelding eller sykmelding">
+              {(["egenmelding", "sykmelding"] as const).map((k) => (
+                <button key={k} type="button" role="radio" aria-checked={f.sick_note === k} onClick={() => setF({ ...f, sick_note: k })}
+                  className={cn("h-10 rounded-xl border text-sm", f.sick_note === k ? "border-accent bg-ok-bg font-medium text-ok-fg" : "border-line text-muted")}>
+                  {k === "egenmelding" ? "Egenmelding" : "Sykmelding"}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <input type="date" aria-label="Fra" className={inputClass} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
             <input type="date" aria-label="Til" className={inputClass} value={f.to} min={f.from} onChange={(e) => setF({ ...f, to: e.target.value })} />
           </div>
-          <input aria-label="Kommentar" className={inputClass} placeholder="Kommentar, f.eks. egenmelding" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+          <input aria-label="Kommentar" className={inputClass} placeholder="Kommentar (valgfritt)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
           <div className="flex justify-end gap-2 pt-2">
             <Button onClick={() => setAdding(false)}>Avbryt</Button>
             <Button variant="primary" disabled={pending} onClick={() => run(async () => { const r = await addAbsence(f); if (r.ok) setAdding(false); return r; })}>Lagre</Button>

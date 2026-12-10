@@ -18,6 +18,7 @@ import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
 import { TimeSelect } from "@/components/forms/TimeSelect";
+import { ExtrasPanel, type Extra } from "./ExtrasPanel";
 import { approveEntries, exportPayrollCsv, resolveEntry, sendToTripletex, updateEntry } from "./actions";
 import { formatDistance } from "@/lib/geo";
 
@@ -73,6 +74,7 @@ export function TimesheetsView(props: {
   punches: Punch[];
   exports: Export[];
   payroll: Awaited<ReturnType<typeof buildPayroll>> | null;
+  extras: Extra[];
   presets: { label: string; from: string; to: string }[];
 }) {
   const { ctx, from, to, departmentId, tab, entries } = props;
@@ -289,6 +291,7 @@ export function TimesheetsView(props: {
           </Card>
         )}
 
+        {tab === "lonn" && <ExtrasPanel extras={props.extras} names={Object.fromEntries(ctx.employees.map((e) => [e.id, e.name]))} />}
         {tab === "lonn" && props.payroll && <PayrollPanel payroll={props.payroll} exports={props.exports} from={from} to={to} departmentId={departmentId} tripletexStatus={ctx.settings.tripletex_status} />}
 
         {tab === "rapporter" && <Reports entries={entries} ctx={ctx} />}

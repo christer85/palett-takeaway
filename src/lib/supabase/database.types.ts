@@ -24,6 +24,7 @@ export type Database = {
           kind: Database["public"]["Enums"]["absence_kind"]
           location_id: string
           note: string | null
+          sick_note: string | null
           starts_on: string
           status: Database["public"]["Enums"]["approval_status"]
           updated_at: string
@@ -38,6 +39,7 @@ export type Database = {
           kind: Database["public"]["Enums"]["absence_kind"]
           location_id: string
           note?: string | null
+          sick_note?: string | null
           starts_on: string
           status?: Database["public"]["Enums"]["approval_status"]
           updated_at?: string
@@ -51,6 +53,7 @@ export type Database = {
           kind?: Database["public"]["Enums"]["absence_kind"]
           location_id?: string
           note?: string | null
+          sick_note?: string | null
           starts_on?: string
           status?: Database["public"]["Enums"]["approval_status"]
           updated_at?: string
@@ -3042,6 +3045,103 @@ export type Database = {
         }
         Relationships: []
       }
+      pay_extras: {
+        Row: {
+          absence_id: string | null
+          amount_ore: number
+          basis: string | null
+          created_at: string
+          days: number | null
+          decided_at: string | null
+          decided_by: string | null
+          employee_id: string
+          export_id: string | null
+          id: string
+          kind: string
+          location_id: string
+          minutes: number | null
+          pay_date: string
+          rate_ore: number
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          absence_id?: string | null
+          amount_ore?: number
+          basis?: string | null
+          created_at?: string
+          days?: number | null
+          decided_at?: string | null
+          decided_by?: string | null
+          employee_id: string
+          export_id?: string | null
+          id?: string
+          kind: string
+          location_id: string
+          minutes?: number | null
+          pay_date: string
+          rate_ore?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          absence_id?: string | null
+          amount_ore?: number
+          basis?: string | null
+          created_at?: string
+          days?: number | null
+          decided_at?: string | null
+          decided_by?: string | null
+          employee_id?: string
+          export_id?: string | null
+          id?: string
+          kind?: string
+          location_id?: string
+          minutes?: number | null
+          pay_date?: string
+          rate_ore?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pay_extras_absence_id_fkey"
+            columns: ["absence_id"]
+            isOneToOne: false
+            referencedRelation: "absences"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pay_extras_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pay_extras_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pay_extras_export_id_fkey"
+            columns: ["export_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_exports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pay_extras_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pay_periods: {
         Row: {
           created_at: string
@@ -3850,7 +3950,15 @@ export type Database = {
           ai_instructions: string | null
           auto_break_minutes: number
           break_threshold_minutes: number
+          child_sick_employer_days: number
+          child_sick_wage_code: string | null
           company_name: string | null
+          egenmelding_max_days: number
+          egenmelding_max_times: number
+          grunnbelop_ore: number
+          holiday_off_wage_code: string
+          holiday_pct_bp: number
+          holiday_wage_code: string
           invoice_reminder_days: number
           invoice_reminder_enabled: boolean
           labor_pct_target_bp: number
@@ -3869,6 +3977,8 @@ export type Database = {
           punch_lng: number | null
           punch_radius_m: number
           punch_rounding_minutes: number
+          sick_employer_days: number
+          sick_wage_code: string | null
           tip_distribution: Database["public"]["Enums"]["tip_distribution"]
           tripletex_status: string
           updated_at: string
@@ -3880,7 +3990,15 @@ export type Database = {
           ai_instructions?: string | null
           auto_break_minutes?: number
           break_threshold_minutes?: number
+          child_sick_employer_days?: number
+          child_sick_wage_code?: string | null
           company_name?: string | null
+          egenmelding_max_days?: number
+          egenmelding_max_times?: number
+          grunnbelop_ore?: number
+          holiday_off_wage_code?: string
+          holiday_pct_bp?: number
+          holiday_wage_code?: string
           invoice_reminder_days?: number
           invoice_reminder_enabled?: boolean
           labor_pct_target_bp?: number
@@ -3899,6 +4017,8 @@ export type Database = {
           punch_lng?: number | null
           punch_radius_m?: number
           punch_rounding_minutes?: number
+          sick_employer_days?: number
+          sick_wage_code?: string | null
           tip_distribution?: Database["public"]["Enums"]["tip_distribution"]
           tripletex_status?: string
           updated_at?: string
@@ -3909,7 +4029,15 @@ export type Database = {
           ai_instructions?: string | null
           auto_break_minutes?: number
           break_threshold_minutes?: number
+          child_sick_employer_days?: number
+          child_sick_wage_code?: string | null
           company_name?: string | null
+          egenmelding_max_days?: number
+          egenmelding_max_times?: number
+          grunnbelop_ore?: number
+          holiday_off_wage_code?: string
+          holiday_pct_bp?: number
+          holiday_wage_code?: string
           invoice_reminder_days?: number
           invoice_reminder_enabled?: boolean
           labor_pct_target_bp?: number
@@ -3928,6 +4056,8 @@ export type Database = {
           punch_lng?: number | null
           punch_radius_m?: number
           punch_rounding_minutes?: number
+          sick_employer_days?: number
+          sick_wage_code?: string | null
           tip_distribution?: Database["public"]["Enums"]["tip_distribution"]
           tripletex_status?: string
           updated_at?: string

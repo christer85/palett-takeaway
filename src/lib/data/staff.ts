@@ -21,7 +21,7 @@ export const getStaffContext = cache(async () => {
     supabase.from("employee_group_members").select("employee_id, group_id").eq("location_id", loc),
     // RLS: bare ledere/admin får avtaler (lønn)
     supabase.from("contracts").select("employee_id, staff_role_id, employment_type, position_pct, hourly_wage_ore").eq("location_id", loc).is("valid_to", null),
-    supabase.from("settings").select("weekly_labor_budget_ore, labor_pct_target_bp, max_daily_minutes, max_weekly_minutes, min_daily_rest_minutes, min_weekly_rest_minutes, break_threshold_minutes, auto_break_minutes, tripletex_status, tip_distribution, punch_rounding_minutes, punch_geofence_enabled, punch_lat, punch_lng, punch_radius_m").eq("location_id", loc).maybeSingle(),
+    supabase.from("settings").select("weekly_labor_budget_ore, labor_pct_target_bp, max_daily_minutes, max_weekly_minutes, min_daily_rest_minutes, min_weekly_rest_minutes, break_threshold_minutes, auto_break_minutes, tripletex_status, tip_distribution, punch_rounding_minutes, punch_geofence_enabled, punch_lat, punch_lng, punch_radius_m, holiday_wage_code, holiday_pct_bp, holiday_off_wage_code, sick_wage_code, child_sick_wage_code, sick_employer_days, child_sick_employer_days, egenmelding_max_days, egenmelding_max_times, grunnbelop_ore").eq("location_id", loc).maybeSingle(),
     supabase.from("shift_templates").select("id, name, staff_role_id, starts_time, ends_time, break_minutes").eq("location_id", loc).order("starts_time").order("name"),
   ]);
 
@@ -76,6 +76,16 @@ export const getStaffContext = cache(async () => {
       punch_lat: s?.punch_lat === null || s?.punch_lat === undefined ? null : Number(s.punch_lat),
       punch_lng: s?.punch_lng === null || s?.punch_lng === undefined ? null : Number(s.punch_lng),
       punch_radius_m: s?.punch_radius_m ?? 150,
+      holiday_wage_code: s?.holiday_wage_code ?? "2004",
+      holiday_pct_bp: s?.holiday_pct_bp ?? 4000,
+      holiday_off_wage_code: s?.holiday_off_wage_code ?? "2013",
+      sick_wage_code: s?.sick_wage_code ?? "",
+      child_sick_wage_code: s?.child_sick_wage_code ?? "",
+      sick_employer_days: s?.sick_employer_days ?? 16,
+      child_sick_employer_days: s?.child_sick_employer_days ?? 10,
+      egenmelding_max_days: s?.egenmelding_max_days ?? 3,
+      egenmelding_max_times: s?.egenmelding_max_times ?? 4,
+      grunnbelop_ore: s?.grunnbelop_ore ?? 13016000,
     },
   };
 });

@@ -2,6 +2,7 @@ import { getPrefs } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { getStaffContext } from "@/lib/data/staff";
 import { buildPayroll } from "@/lib/payroll";
+import { generatePayExtras } from "@/lib/pay-extras";
 import { addDays, osloDateString } from "@/lib/format";
 import { toUtc } from "@/lib/period";
 import { TimesheetsView } from "./TimesheetsView";
@@ -30,7 +31,11 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/vaktp
   const dep = str(sp.avdeling) && ctx.managedDepartments.includes(str(sp.avdeling)!) ? str(sp.avdeling)! : null;
   const supabase = await createClient();
   // Hold timelistene oppdatert fra stemplinger før visning
-  if (ctx.canPlan) await supabase.rpc("generate_timesheets", { loc: ctx.locationId, p_from: from, p_to: to });
+  if (ctx.canPlan) {
+    await supabase.rpc("generate_timesheets", { loc: ctx.locationId, p_from: from, p_to: to });
+    // Forslag til fri med lønn på rød dag, sykepenger og sykt barn
+    await generatePayExtras(ctx.locationId, from, to);
+  }
 
   let q = supabase
     .from("timesheet_entries")
@@ -40,11 +45,12 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/vaktp
     .lt("work_date", to)
     .order("work_date");
   if (dep) q = q.eq("department_id", dep);
-  const [entries, punches, exports, payroll] = await Promise.all([
+  const [entries, punches, exports, payroll, extras] = await Promise.all([
     q,
     supabase.from("punches").select("id, employee_id, shift_id, punched_in_at, punched_out_at, break_minutes, status, in_geo, in_distance_m, in_accuracy_m, out_geo, out_distance_m, out_accuracy_m").eq("location_id", ctx.locationId).gte("punched_in_at", toUtc(from)).lt("punched_in_at", toUtc(to)).order("punched_in_at", { ascending: false }),
     supabase.from("payroll_exports").select("id, period_from, period_to, kind, status, line_count, total_minutes, error, created_at").eq("location_id", ctx.locationId).order("created_at", { ascending: false }).limit(10),
     tab === "lonn" ? buildPayroll(ctx.locationId, from, to, dep) : Promise.resolve(null),
+    supabase.from("pay_extras").select("id, employee_id, kind, pay_date, minutes, days, rate_ore, amount_ore, basis, status").eq("location_id", ctx.locationId).gte("pay_date", from).lt("pay_date", to).order("pay_date"),
   ]);
 
   const { dict } = await getPrefs();
@@ -60,6 +66,7 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/vaktp
       punches={punches.data ?? []}
       exports={exports.data ?? []}
       payroll={payroll}
+      extras={(extras.data ?? []).map((x) => ({ ...x, days: x.days === null ? null : Number(x.days) }))}
       presets={[
         { label: "Forrige lønnsperiode", ...def },
         { label: "Denne lønnsperioden", ...payPeriod(today) },

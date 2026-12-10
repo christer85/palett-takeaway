@@ -15,7 +15,7 @@ import { saveDailyCheckHour, saveIkRoles, type IkRoles } from "./actions";
 const ROLES: { key: keyof IkRoles; label: string; help: string }[] = [
   { key: "general_manager_id", label: "Daglig leder", help: "Har det overordnede ansvaret for internkontrollen." },
   { key: "hms_responsible_id", label: "HMS-ansvarlig", help: "Følger opp HMS-avvik, risikoanalyser og årshjul." },
-  { key: "safety_rep_id", label: "Verneombud", help: "Påkrevd når det er 10 eller flere ansatte. Ved færre kan dere avtale en annen ordning." },
+  { key: "safety_rep_id", label: "Verneombud", help: "Påkrevd når det er 5 eller flere ansatte. Ved færre kan dere skriftlig avtale en annen ordning." },
   { key: "food_safety_responsible_id", label: "Ansvarlig for mattrygghet", help: "Følger opp IK-Mat: temperatur, varemottak, renhold og allergener." },
 ];
 
@@ -41,6 +41,11 @@ export function IkSettingsView({ crumbs, employees, values, checkHour }: { crumb
                   {employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </select>
                 <p className="mt-1 text-[12px] text-muted">{r.help}</p>
+                {r.key === "safety_rep_id" && !v.safety_rep_id && employees.length >= 5 && (
+                  <p className="mt-1.5 rounded-xl bg-warn-bg px-3 py-2 text-[13px] text-warn-fg" role="alert">
+                    Dere har {employees.length} aktive ansatte. Med 5 eller flere skal det velges verneombud.
+                  </p>
+                )}
               </div>
             ))}
           </div>

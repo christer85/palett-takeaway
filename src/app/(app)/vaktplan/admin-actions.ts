@@ -19,13 +19,28 @@ const done = (message: string): Result => {
 const no = { ok: false, message: "Ingen tilgang." };
 
 // Fravær (registrert av leder, godkjent med en gang) -------------------------------------
-export async function addAbsence(v: { employee_id: string; kind: "vacation" | "sick" | "child_sick" | "leave" | "other"; from: string; to: string; note: string }): Promise<Result> {
+export async function addAbsence(v: { employee_id: string; kind: "vacation" | "sick" | "child_sick" | "leave" | "other"; from: string; to: string; note: string; sick_note?: "egenmelding" | "sykmelding" | null }): Promise<Result> {
   const c = await ctx();
   if (!c) return no;
   if (v.to < v.from) return { ok: false, message: "Til-dato må være etter fra-dato." };
   const days = Math.round((Date.parse(v.to) - Date.parse(v.from)) / 86400000) + 1;
-  const { error } = await c.supabase.from("absences").insert({ location_id: c.loc, employee_id: v.employee_id, kind: v.kind, starts_on: v.from, ends_on: v.to, days, note: v.note || null, status: "approved" });
-  return error ? { ok: false, message: "Kunne ikke registrere fraværet." } : done("Fraværet er registrert.");
+  const sickNote = v.kind === "sick" ? (v.sick_note === "egenmelding" || v.sick_note === "sykmelding" ? v.sick_note : null) : null;
+  if (v.kind === "sick" && !sickNote) return { ok: false, message: "Velg egenmelding eller sykmelding." };
+  const { error } = await c.supabase.from("absences").insert({ location_id: c.loc, employee_id: v.employee_id, kind: v.kind, starts_on: v.from, ends_on: v.to, days, note: v.note || null, status: "approved", sick_note: sickNote });
+  if (error) return { ok: false, message: "Kunne ikke registrere fraværet." };
+  // Egenmelding: varsle lederen om grensene (ftl. kap. 8), men ikke stopp registreringen
+  if (sickNote === "egenmelding") {
+    const { data: st } = await c.supabase.from("settings").select("egenmelding_max_days, egenmelding_max_times").eq("location_id", c.loc).maybeSingle();
+    const maxDays = st?.egenmelding_max_days ?? 3;
+    const maxTimes = st?.egenmelding_max_times ?? 4;
+    const since = new Date(Date.parse(v.from) - 365 * 86400000).toISOString().slice(0, 10);
+    const { count } = await c.supabase.from("absences").select("id", { count: "exact", head: true }).eq("employee_id", v.employee_id).eq("kind", "sick").eq("sick_note", "egenmelding").gt("starts_on", since).lte("starts_on", v.from);
+    const notes: string[] = [];
+    if (days > maxDays) notes.push(`egenmelding gjelder maks ${maxDays} dager – lengre fravær krever sykmelding`);
+    if ((count ?? 0) > maxTimes) notes.push(`dette er egenmelding nr. ${count} siste 12 måneder (grense ${maxTimes})`);
+    if (notes.length) return done(`Registrert. Merk: ${notes.join(", og ")}.`);
+  }
+  return done("Fraværet er registrert.");
 }
 export async function setAbsenceStatus(id: string, status: "approved" | "rejected"): Promise<Result> {
   const c = await ctx();
@@ -127,4 +142,24 @@ export async function saveGeofence(v: { enabled: boolean; lat: number | null; ln
     .update({ punch_geofence_enabled: v.enabled, punch_lat: v.lat, punch_lng: v.lng, punch_radius_m: v.radius })
     .eq("location_id", c.loc);
   return error ? { ok: false, message: "Kunne ikke lagre." } : done(v.enabled ? "Posisjonssjekk ved stempling er slått på." : "Lagret.");
+}
+
+/** Lønnsarter og regler for helligdager og sykdom (bare Full tilgang). */
+export async function savePaySettings(v: {
+  holiday_wage_code: string; holiday_pct_bp: number; holiday_off_wage_code: string; sick_wage_code: string; child_sick_wage_code: string;
+  sick_employer_days: number; child_sick_employer_days: number; egenmelding_max_days: number; egenmelding_max_times: number; grunnbelop_ore: number;
+}): Promise<Result> {
+  const c = await ctx(true);
+  if (!c) return { ok: false, message: "Bare Full tilgang kan endre innstillingene." };
+  const code = (x: string) => x.trim().slice(0, 20);
+  const int = (x: number, min: number, max: number) => Number.isInteger(x) && x >= min && x <= max;
+  if (!int(v.holiday_pct_bp, 0, 20000) || !int(v.sick_employer_days, 0, 60) || !int(v.child_sick_employer_days, 0, 60) || !int(v.egenmelding_max_days, 1, 30) || !int(v.egenmelding_max_times, 1, 20) || !int(v.grunnbelop_ore, 1, 1_000_000_000))
+    return { ok: false, message: "Ugyldig verdi." };
+  const { error } = await c.supabase.from("settings").update({
+    holiday_wage_code: code(v.holiday_wage_code), holiday_pct_bp: v.holiday_pct_bp, holiday_off_wage_code: code(v.holiday_off_wage_code),
+    sick_wage_code: code(v.sick_wage_code) || null, child_sick_wage_code: code(v.child_sick_wage_code) || null,
+    sick_employer_days: v.sick_employer_days, child_sick_employer_days: v.child_sick_employer_days,
+    egenmelding_max_days: v.egenmelding_max_days, egenmelding_max_times: v.egenmelding_max_times, grunnbelop_ore: v.grunnbelop_ore,
+  }).eq("location_id", c.loc);
+  return error ? { ok: false, message: "Kunne ikke lagre." } : done("Innstillingene er lagret.");
 }

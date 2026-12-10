@@ -88,7 +88,10 @@ export async function exportPayrollCsv(from: string, to: string, departmentId: s
     .select("id")
     .single();
   if (error) return { ok: false, message: "Kunne ikke logge eksporten." };
-  if (markTransferred) await c.supabase.from("timesheet_entries").update({ status: "transferred", export_id: exp.id }).in("id", p.entryIds).eq("status", "approved").is("export_id", null);
+  if (markTransferred) {
+    await c.supabase.from("timesheet_entries").update({ status: "transferred", export_id: exp.id }).in("id", p.entryIds).eq("status", "approved").is("export_id", null);
+    if (p.extraIds.length) await c.supabase.from("pay_extras").update({ status: "overfort", export_id: exp.id }).in("id", p.extraIds).eq("status", "godkjent").is("export_id", null);
+  }
   refresh();
   return { ok: true, csv: toCsv(p, from, to), filename: `lonn-${from}-${to}.csv`, message: `${p.lines.length} lønnslinjer er eksportert.` };
 }
@@ -160,4 +163,20 @@ export async function sendToTripletex(from: string, to: string, departmentId: st
   } catch {
     return fail("Fikk ikke kontakt med Tripletex.");
   }
+}
+
+/** Godkjenn, avvis eller angre forslag om fri med lønn, sykepenger og sykt barn. */
+export async function decideExtras(ids: string[], status: "godkjent" | "avvist" | "forslag"): Promise<Result> {
+  const c = await ctx();
+  if (!c) return { ok: false, message: "Ingen tilgang." };
+  if (!ids.length || ids.length > 500 || !["godkjent", "avvist", "forslag"].includes(status)) return { ok: false, message: "Ugyldig." };
+  const { data: auth } = await c.supabase.auth.getClaims();
+  const { error, count } = await c.supabase
+    .from("pay_extras")
+    .update({ status, decided_by: status === "forslag" ? null : (auth?.claims.sub as string | undefined) ?? null, decided_at: status === "forslag" ? null : new Date().toISOString() }, { count: "exact" })
+    .in("id", ids)
+    .neq("status", "overfort");
+  if (error) return { ok: false, message: "Kunne ikke lagre." };
+  refresh();
+  return { ok: true, message: status === "godkjent" ? `${count ?? ids.length} godkjent.` : status === "avvist" ? "Avvist." : "Angret." };
 }

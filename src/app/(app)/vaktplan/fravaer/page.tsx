@@ -15,7 +15,7 @@ export default async function AbsencePage({ searchParams }: PageProps<"/vaktplan
   const ctx = await getStaffContext();
   const supabase = await createClient();
   const [abs, bal, used] = await Promise.all([
-    supabase.from("absences").select("id, employee_id, kind, starts_on, ends_on, days, status, note").eq("location_id", ctx.locationId).gte("ends_on", from).order("starts_on"),
+    supabase.from("absences").select("id, employee_id, kind, starts_on, ends_on, days, status, note, sick_note").eq("location_id", ctx.locationId).gte("ends_on", from).order("starts_on"),
     supabase.from("vacation_balances").select("employee_id, entitled_days, carried_over_days").eq("location_id", ctx.locationId).eq("year", year),
     supabase.from("absences").select("employee_id, days").eq("location_id", ctx.locationId).eq("kind", "vacation").eq("status", "approved").gte("starts_on", `${year}-01-01`),
   ]);

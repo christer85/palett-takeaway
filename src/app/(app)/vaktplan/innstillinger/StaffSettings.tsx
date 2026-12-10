@@ -12,7 +12,7 @@ import { Card, CardTitle } from "@/components/ui/Card";
 import { toast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { inputClass } from "@/components/forms/Field";
-import { deleteRow, saveGeofence, saveRow, saveStaffSettings, setDepartmentLeaders } from "../admin-actions";
+import { deleteRow, saveGeofence, savePaySettings, saveRow, saveStaffSettings, setDepartmentLeaders } from "../admin-actions";
 import { getPosition } from "@/lib/geo";
 import { Switch } from "@/components/ui/Switch";
 import { TimeSelect } from "@/components/forms/TimeSelect";
@@ -115,6 +115,7 @@ export function StaffSettings({ crumbs, tab, ctx, wageTypes, templates, leaders 
               {saveBtn}
             </Card>
             <WageTypes rows={wageTypes} ctx={ctx} ro={ro} run={run} pending={pending} />
+            <PaySettings s={s} ro={ro} run={run} pending={pending} />
           </>
         )}
 
@@ -482,6 +483,63 @@ function ShiftTypes({ ctx, ro, run }: { ctx: StaffContext; ro: boolean; run: Run
             <Button variant="primary" disabled={!edit.name.trim() || edit.start === edit.end} onClick={save}>Lagre</Button>
           </div>
         </div>
+      )}
+    </Card>
+  );
+}
+
+/** Helligdager og sykdom: lønnsartnummer og regler. Beregningen ligger i lib/pay-extras.ts. */
+function PaySettings({ s, ro, run, pending }: { s: StaffContext["settings"]; ro: boolean; run: Run; pending: boolean }) {
+  const [v, setV] = useState({
+    holiday_wage_code: s.holiday_wage_code, holiday_pct: s.holiday_pct_bp / 100, holiday_off_wage_code: s.holiday_off_wage_code,
+    sick_wage_code: s.sick_wage_code, child_sick_wage_code: s.child_sick_wage_code,
+    sick_employer_days: s.sick_employer_days, child_sick_employer_days: s.child_sick_employer_days,
+    egenmelding_max_days: s.egenmelding_max_days, egenmelding_max_times: s.egenmelding_max_times, g: s.grunnbelop_ore / 100,
+  });
+  const text = (label: string, k: "holiday_wage_code" | "holiday_off_wage_code" | "sick_wage_code" | "child_sick_wage_code", help: string) => (
+    <label className="text-sm">
+      <span className="mb-1 block font-medium text-ink">{label}</span>
+      <input className={inputClass} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} disabled={ro} placeholder="Lønnsartnummer" />
+      <span className="mt-1 block text-[12px] text-muted">{help}</span>
+    </label>
+  );
+  const n = (label: string, k: "holiday_pct" | "sick_employer_days" | "child_sick_employer_days" | "egenmelding_max_days" | "egenmelding_max_times" | "g", suffix: string, help?: string) => (
+    <label className="text-sm">
+      <span className="mb-1 block font-medium text-ink">{label}</span>
+      <div className="relative">
+        <input type="number" min={0} className={cn(inputClass, "pr-14")} value={v[k]} onChange={(e) => setV({ ...v, [k]: Number(e.target.value) })} disabled={ro} />
+        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted">{suffix}</span>
+      </div>
+      {help && <span className="mt-1 block text-[12px] text-muted">{help}</span>}
+    </label>
+  );
+  return (
+    <Card>
+      <CardTitle>Helligdager og sykdom</CardTitle>
+      <p className="mt-1 text-sm text-muted">
+        Gjelder timelønnede. Forslag til fri med lønn, sykepenger og sykt barn beregnes automatisk og må godkjennes under Timelister → Lønn før eksport.
+        Reglene er lagt inn etter folketrygdloven kap. 8 og 9 og bør bekreftes av regnskapsfører.
+      </p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {text("Helligdagstillegg", "holiday_wage_code", "For timer jobbet på rød dag (2004).")}
+        {n("Tillegg på rød dag", "holiday_pct", "%", "Prosent av timelønnen.")}
+        {text("Fri med lønn på rød dag", "holiday_off_wage_code", "Rød dag den ansatte ellers ville jobbet (2013).")}
+        {text("Sykepenger (arbeidsgiverperioden)", "sick_wage_code", "Fås av regnskapsfører. Uten nummer stopper eksporten når det finnes sykepenger.")}
+        {text("Sykt barn (omsorgspenger)", "child_sick_wage_code", "Fås av regnskapsfører.")}
+        {n("Arbeidsgiverperiode", "sick_employer_days", "dager", "Kalenderdager arbeidsgiver betaler. Deretter betaler NAV direkte.")}
+        {n("Sykt barn betalt av arbeidsgiver", "child_sick_employer_days", "dager", "Per ansatt per kalenderår.")}
+        {n("Egenmelding, maks dager", "egenmelding_max_days", "dager", "Per gang. Lengre fravær krever sykmelding.")}
+        {n("Egenmelding, maks ganger", "egenmelding_max_times", "ganger", "Per 12 måneder.")}
+        {n("Grunnbeløpet (G)", "g", "kr", "Brukes til kravet om minst ½ G i årsinntekt. Oppdateres hvert år 1. mai.")}
+      </div>
+      {!ro && (
+        <Button variant="primary" className="mt-5" disabled={pending}
+          onClick={() => run(() => savePaySettings({
+            holiday_wage_code: v.holiday_wage_code, holiday_pct_bp: Math.round(v.holiday_pct * 100), holiday_off_wage_code: v.holiday_off_wage_code,
+            sick_wage_code: v.sick_wage_code, child_sick_wage_code: v.child_sick_wage_code,
+            sick_employer_days: v.sick_employer_days, child_sick_employer_days: v.child_sick_employer_days,
+            egenmelding_max_days: v.egenmelding_max_days, egenmelding_max_times: v.egenmelding_max_times, grunnbelop_ore: Math.round(v.g * 100),
+          }))}>Lagre</Button>
       )}
     </Card>
   );
